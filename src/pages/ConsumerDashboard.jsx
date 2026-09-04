@@ -29,7 +29,8 @@ import {
   X,
   ZoomIn,
   Download,
-  Clock
+  Clock,
+  HelpCircle
 } from "lucide-react";
 import { ServiceTracker } from "@/src/components/ServiceTracker";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,8 @@ export const ConsumerDashboard = () => {
   useEffect(() => {
     if (!authLoading && !user) {
       navigate("/login");
+    } else if (!authLoading && user && user.role === "admin") {
+      navigate("/admin");
     }
   }, [user, authLoading, navigate]);
 
@@ -136,19 +139,24 @@ export const ConsumerDashboard = () => {
   const fetchData = async () => {
     try {
       const [ticketsData, announcementsData, inquiriesData] = await Promise.all([
-        api.tickets.list(),
-        api.announcements.list(),
+        api.tickets.list().catch((err) => {
+          console.warn("Tickets list fetch error:", err);
+          return [];
+        }),
+        api.announcements.list().catch((err) => {
+          console.warn("Announcements list fetch error:", err);
+          return [];
+        }),
         api.inquiries.listMy().catch((err) => {
-          console.warn("Inquiries listMy failed", err);
+          console.warn("Inquiries listMy failed:", err);
           return [];
         })
       ]);
-      setTickets(ticketsData);
-      setAnnouncements(announcementsData);
-      setInquiries(inquiriesData || []);
+      setTickets(Array.isArray(ticketsData) ? ticketsData : []);
+      setAnnouncements(Array.isArray(announcementsData) ? announcementsData : []);
+      setInquiries(Array.isArray(inquiriesData) ? inquiriesData : []);
     } catch (error) {
-      console.error("Error fetching dashboard data:", error);
-      toast.error("Failed to load dashboard data.");
+      console.warn("Error fetching dashboard data:", error);
     } finally {
       setLoading(false);
     }
@@ -212,7 +220,7 @@ export const ConsumerDashboard = () => {
         consumerName: userData?.fullName,
         accountNumber: userData?.accountNumber,
         type: requestType,
-        category: requestType === "billing" ? billingCategory : "Reconnection",
+        category: requestType === "billing" ? billingCategory : requestType === "other-billing" ? "Other Billing Issue" : "Reconnection",
         description,
         isUrgent,
         evidenceImage: previewImage,
@@ -231,7 +239,8 @@ export const ConsumerDashboard = () => {
       setIsSubmitting(false);
     }
   };
-  return <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8">
+  return <div className="min-h-screen bg-[#F8F6F2] py-8">
+      <div className="container mx-auto px-4 max-w-6xl space-y-8">
       
       <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 rounded-2xl p-6 text-white shadow-xl border border-slate-800 relative overflow-hidden">
         <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-indigo-500/10 to-transparent pointer-events-none" />
@@ -250,15 +259,26 @@ export const ConsumerDashboard = () => {
           </div>
           
           <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl p-4 min-w-[240px] space-y-2 w-full md:w-auto">
-            <div className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Account Details</div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Account Details</span>
+              {userData?.isGoogleUser && (
+                <span className="text-[10px] bg-indigo-500/30 text-indigo-200 px-1.5 py-0.5 rounded font-medium">
+                  Google Linked
+                </span>
+              )}
+            </div>
             <div className="space-y-1">
               <div className="flex justify-between text-sm">
                 <span className="text-slate-400">Account No:</span>
-                <span className="font-mono font-semibold text-indigo-300">{userData?.accountNumber || "N/A"}</span>
+                <span className="font-mono font-semibold text-indigo-300">{userData?.accountNumber || "Pending Setup"}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-slate-400">Address:</span>
-                <span className="font-semibold text-slate-200 truncate max-w-[120px]">{userData?.address || "Sorsogon"}</span>
+                <span className="text-slate-400">Barangay:</span>
+                <span className="font-semibold text-slate-200 truncate max-w-[140px]">{userData?.address || "Pending Setup"}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-slate-400">Mobile:</span>
+                <span className="font-semibold text-slate-200">{userData?.phoneNumber || "Not set"}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-400">Status:</span>
@@ -267,11 +287,18 @@ export const ConsumerDashboard = () => {
                 </span>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("open-consumer-onboarding"))}
+              className="w-full mt-1.5 text-[11px] text-indigo-200 hover:text-white bg-white/10 hover:bg-white/15 py-1 px-2 rounded-md font-medium text-center transition-colors"
+            >
+              Update Utility / Barangay Details
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
     {
       id: "pending",
@@ -281,39 +308,25 @@ export const ConsumerDashboard = () => {
       activeColor: "bg-amber-600 border-amber-600 text-white shadow-md shadow-amber-600/10"
     },
     {
-      id: "approved",
-      label: "Approved",
-      count: tickets.filter((t) => t.status === "reviewing" || t.status === "dispatched").length,
-      color: "border-sky-200 text-sky-700 bg-sky-50/50 hover:bg-sky-100/50",
-      activeColor: "bg-sky-600 border-sky-600 text-white shadow-md shadow-sky-600/10"
+      id: "reviewing",
+      label: "Admin Reviewed",
+      count: tickets.filter((t) => t.status === "reviewing").length,
+      color: "border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100/50",
+      activeColor: "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-600/10"
     },
     {
-      id: "completed",
-      label: "Completed",
+      id: "dispatched",
+      label: "Crew Dispatched",
+      count: tickets.filter((t) => t.status === "dispatched").length,
+      color: "border-purple-200 text-purple-700 bg-purple-50/50 hover:bg-purple-100/50",
+      activeColor: "bg-purple-600 border-purple-600 text-white shadow-md shadow-purple-600/10"
+    },
+    {
+      id: "resolved",
+      label: "Resolved",
       count: tickets.filter((t) => t.status === "resolved").length,
       color: "border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100/50",
       activeColor: "bg-emerald-600 border-emerald-600 text-white shadow-md shadow-emerald-600/10"
-    },
-    {
-      id: "inquiries",
-      label: "My Inquiries",
-      count: inquiries.length,
-      color: "border-teal-200 text-teal-700 bg-teal-50/50 hover:bg-teal-100/50",
-      activeColor: "bg-teal-600 border-teal-600 text-white shadow-md shadow-teal-600/10"
-    },
-    {
-      id: "notifications",
-      label: "Notifications",
-      count: tickets.reduce((acc, t) => {
-        try {
-          const msgs = JSON.parse(t.messages || "[]");
-          return acc + (msgs.length > 0 ? 1 : 0);
-        } catch {
-          return acc;
-        }
-      }, 0),
-      color: "border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/50",
-      activeColor: "bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-600/10"
     }
   ].map((tab) => {
     const isActive = activeFilter === tab.id;
@@ -327,18 +340,10 @@ export const ConsumerDashboard = () => {
     >
               <span className="flex items-center gap-2">
                 {tab.label}
-                {tab.id === "notifications" && tab.count > 0 && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-                  </span>
-                )}
               </span>
               {tab.count > 0 && <span className={cn(
       "text-xs font-bold px-2 py-0.5 rounded-full",
-      tab.id === "notifications"
-        ? "bg-rose-500 text-white"
-        : isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-800"
+      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-800"
     )}>
                   {tab.count}
                 </span>}
@@ -621,8 +626,9 @@ export const ConsumerDashboard = () => {
             </div> : (() => {
     const filtered = tickets.filter((t) => {
       if (activeFilter === "pending") return t.status === "pending";
-      if (activeFilter === "approved") return t.status === "reviewing" || t.status === "dispatched";
-      if (activeFilter === "completed") return t.status === "resolved";
+      if (activeFilter === "reviewing") return t.status === "reviewing";
+      if (activeFilter === "dispatched") return t.status === "dispatched";
+      if (activeFilter === "resolved") return t.status === "resolved";
       return true;
     });
     if (filtered.length === 0) {
@@ -655,9 +661,9 @@ export const ConsumerDashboard = () => {
                         <div className="flex items-center gap-3">
                           <div className={cn(
       "p-2 rounded-lg",
-      ticket.type === "billing" ? "bg-blue-100 text-blue-600" : "bg-orange-100 text-orange-600"
+      ticket.type === "billing" ? "bg-blue-100 text-blue-600" : ticket.type === "other-billing" ? "bg-purple-100 text-purple-600" : "bg-orange-100 text-orange-600"
     )}>
-                            {ticket.type === "billing" ? <FileText className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
+                            {ticket.type === "billing" ? <FileText className="h-5 w-5" /> : ticket.type === "other-billing" ? <HelpCircle className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
                           </div>
                           <div>
                             <CardTitle className="text-lg flex items-center gap-2 font-bold text-slate-800">
@@ -742,6 +748,25 @@ export const ConsumerDashboard = () => {
               </button>
 
               <button
+    onClick={() => {
+      setRequestType("other-billing");
+      setIsCreateDialogOpen(true);
+    }}
+    className="w-full flex items-center justify-between p-3.5 rounded-xl border border-purple-100 bg-purple-50/30 text-purple-950 hover:bg-purple-50/70 transition-all font-semibold text-sm cursor-pointer text-left group"
+  >
+                <div className="flex items-center gap-3">
+                  <span className="text-xl bg-purple-100/50 w-8 h-8 rounded-lg flex items-center justify-center text-purple-500">
+                    <HelpCircle className="h-5 w-5" />
+                  </span>
+                  <div className="flex flex-col">
+                    <span className="font-bold">Other Billing Issue</span>
+                    <span className="text-[10px] text-slate-500 font-normal">Miscellaneous account concerns</span>
+                  </div>
+                </div>
+                <span className="text-purple-400 group-hover:translate-x-1 transition-transform">→</span>
+              </button>
+
+              <button
     onClick={() => setActiveFilter("completed")}
     className="w-full flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-slate-50/30 text-slate-950 hover:bg-slate-50/70 transition-all font-semibold text-sm cursor-pointer text-left group"
   >
@@ -814,7 +839,7 @@ export const ConsumerDashboard = () => {
     let activityText = "";
     let timeText = t.createdAt ? new Date(t.createdAt).toLocaleDateString() : "Just now";
     if (t.status === "pending") {
-      activityText = `Submitted request for ${t.type === "billing" ? "Billing Dispute" : "Reconnection"}: "${t.category}"`;
+      activityText = `Submitted request for ${t.type === "billing" ? "Billing Dispute" : t.type === "other-billing" ? "Other Billing Issue" : "Reconnection"}: "${t.category}"`;
     } else if (t.status === "resolved") {
       activityText = `Request for "${t.category}" has been marked as Completed.`;
     } else {
@@ -846,12 +871,15 @@ export const ConsumerDashboard = () => {
           </DialogHeader>
           
           <Tabs defaultValue={requestType} value={requestType} onValueChange={(v) => setRequestType(v)}>
-            <TabsList className="grid w-full grid-cols-2 mb-6">
-              <TabsTrigger value="billing" className="gap-2">
+            <TabsList className="grid w-full grid-cols-3 mb-6">
+              <TabsTrigger value="billing" className="gap-1.5 text-xs">
                 <FileText className="h-4 w-4" /> Billing Dispute
               </TabsTrigger>
-              <TabsTrigger value="reconnection" className="gap-2">
+              <TabsTrigger value="reconnection" className="gap-1.5 text-xs">
                 <Zap className="h-4 w-4" /> Reconnection
+              </TabsTrigger>
+              <TabsTrigger value="other-billing" className="gap-1.5 text-xs">
+                <HelpCircle className="h-4 w-4" /> Other Issue
               </TabsTrigger>
             </TabsList>
             
@@ -860,14 +888,13 @@ export const ConsumerDashboard = () => {
                 <div className="space-y-2">
                   <Label>Dispute Category</Label>
                   <Select onValueChange={setBillingCategory} required value={billingCategory}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full sm:w-[300px]">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="overcharge">Overcharging / High Bill</SelectItem>
-                      <SelectItem value="wrong-reading">Wrong Meter Reading</SelectItem>
-                      <SelectItem value="payment-not-reflected">Payment Not Reflected</SelectItem>
-                      <SelectItem value="other">Other Billing Issue</SelectItem>
+                    <SelectContent className="min-w-[max-content]">
+                      <SelectItem value="Overcharging / High Bill">Overcharging / High Bill</SelectItem>
+                      <SelectItem value="Wrong Meter Reading">Wrong Meter Reading</SelectItem>
+                      <SelectItem value="Payment Not Reflected">Payment Not Reflected</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -899,6 +926,13 @@ export const ConsumerDashboard = () => {
                 </div>
               </TabsContent>
 
+              {/* other-billing has no extra fields */}
+              <TabsContent value="other-billing" className="space-y-4 mt-0">
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 text-sm text-blue-800">
+                  <p>Submit any other billing-related inquiries or concerns here. Please provide as much detail as possible in the description below.</p>
+                </div>
+              </TabsContent>
+
               <div className="flex items-center space-x-2 bg-red-50 p-3 rounded-lg border border-red-100">
                 <input
     type="checkbox"
@@ -924,19 +958,21 @@ export const ConsumerDashboard = () => {
   />
               </div>
 
-              <div className="space-y-2">
-                <Label>Supporting Document / Proof of Payment</Label>
-                <div className="flex items-center justify-center w-full">
-                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-200 rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
-                    {previewImage ? <img src={previewImage} alt="Preview" className="h-full w-full object-contain p-2" /> : <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <ImageIcon className="w-8 h-8 mb-3 text-slate-400" />
-                        <p className="mb-2 text-sm text-slate-500 font-semibold">Click to upload image</p>
-                        <p className="text-xs text-slate-400">PNG, JPG or JPEG</p>
-                      </div>}
-                    <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} required />
-                  </label>
+              {requestType !== "other-billing" && (
+                <div className="space-y-2">
+                  <Label>Supporting Document / Proof of Payment</Label>
+                  <div className="flex items-center justify-center w-full">
+                    <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-200 rounded-lg cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                      {previewImage ? <img src={previewImage} alt="Preview" className="h-full w-full object-contain p-2" /> : <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                          <ImageIcon className="w-8 h-8 mb-3 text-slate-400" />
+                          <p className="mb-2 text-sm text-slate-500 font-semibold">Click to upload image</p>
+                          <p className="text-xs text-slate-400">PNG, JPG or JPEG</p>
+                        </div>}
+                      <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} required />
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
@@ -982,5 +1018,5 @@ export const ConsumerDashboard = () => {
           </div>
         </div>
       )}
-    </div>;
+    </div></div>;
 };

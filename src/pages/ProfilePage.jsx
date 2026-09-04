@@ -15,6 +15,7 @@ import {
   User,
   Mail,
   Shield,
+  ShieldCheck,
   Save,
   Loader2,
   Phone,
@@ -207,17 +208,25 @@ export const ProfilePage = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="accountNumber" className="text-slate-500">Utility Account Number</Label>
-                <Input
-    id="accountNumber"
-    value={accountNumber}
-    onChange={(e) => setAccountNumber(e.target.value)}
-    className={cn(
-      "font-mono",
-      userData?.accountNumber === "PENDING" ? "border-primary/50 bg-primary/5" : ""
-    )}
-  />
-                {userData?.accountNumber === "PENDING" && <p className="text-[10px] text-primary font-medium">Please enter your 10-digit SORECO-1 account number.</p>}
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="accountNumber" className="text-slate-500 flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-orange-600" /> Utility Account Number
+                  </Label>
+                  <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Locked</span>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="accountNumber"
+                    value={accountNumber || userData?.accountNumber || ""}
+                    disabled
+                    readOnly
+                    className="font-mono bg-slate-50 border-slate-200 text-slate-600 cursor-not-allowed select-none font-bold"
+                  />
+                  <ShieldCheck className="absolute right-3 top-2.5 h-4 w-4 text-slate-400" />
+                </div>
+                <p className="text-[11px] text-slate-400 italic">
+                  Your utility account number is permanently registered to this profile and cannot be changed online.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

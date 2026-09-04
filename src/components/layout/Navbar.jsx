@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router";
 import { useAuth } from "@/src/context/AuthContext";
 import { api } from "@/src/lib/api";
 import { Button } from "@/components/ui/button";
-import { LogOut, User, LayoutDashboard, Menu, X, ChevronDown, Zap, FileText, Bell } from "lucide-react";
+import { LogOut, User, LayoutDashboard, Menu, X, ChevronDown, Zap, FileText, Bell, Home } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
@@ -214,12 +214,6 @@ export const Navbar = () => {
         </Link>
 
         <div className="hidden lg:flex items-center gap-8">
-          <Link
-    to="/"
-    className={`text-sm font-semibold transition-colors hover:text-[#F4A261] ${location.pathname === "/" ? "text-[#F4A261]" : "text-slate-600"}`}
-  >
-            Home
-          </Link>
           {!isAdmin && <>
               <Link
     to="/about"
@@ -280,6 +274,15 @@ export const Navbar = () => {
         </div>
 
         <div className="hidden lg:flex items-center gap-4">
+          <Link to="/">
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn("rounded-xl hover:bg-slate-100/50", location.pathname === "/" ? "text-[#F4A261] bg-slate-100/50" : "text-slate-700")}
+            >
+              <Home className="h-5 w-5" />
+            </Button>
+          </Link>
           {user ? <>
               
               <div className="relative">

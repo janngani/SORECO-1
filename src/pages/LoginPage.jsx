@@ -6,12 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { LogIn, Loader2, ArrowLeft, Mail, Lock, KeyRound, CheckCircle2, ShieldAlert, Eye, EyeOff, Info, Sparkles } from "lucide-react";
-
+import { LogIn, Loader2, ArrowLeft, Mail, Lock, KeyRound, CheckCircle2, ShieldAlert, Eye, EyeOff, Send, RefreshCw } from "lucide-react";
 import { supabase } from "@/src/lib/supabase";
 
 export const LoginPage = () => {
-  const { login, forgotPassword, resetPassword } = useAuth();
+  const { login, sendOtp, verifyOtp, resetPassword, resendConfirmation } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -19,24 +18,41 @@ export const LoginPage = () => {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [signupBanner, setSignupBanner] = useState(null);
+  const [showResendBox, setShowResendBox] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
 
-  const [view, setView] = useState("login"); // "login" | "forgot" | "reset"
+  // Flow views: "login" | "forgot" (enter email) | "otp" (enter 6-digit OTP) | "reset" (create new password)
+  const [view, setView] = useState("login");
   const [resetEmail, setResetEmail] = useState("");
-  const [resetSent, setResetSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [simulationMode, setSimulationMode] = useState(false);
+  const [otpResendCountdown, setOtpResendCountdown] = useState(0);
   
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
 
   useEffect(() => {
+    let timer;
+    if (otpResendCountdown > 0) {
+      timer = setTimeout(() => setOtpResendCountdown(otpResendCountdown - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [otpResendCountdown]);
+
+  useEffect(() => {
     if (location.state?.email) {
       setEmail(location.state.email);
+      setResetEmail(location.state.email);
     }
     if (location.state?.message) {
       setSignupBanner(location.state.message);
+    }
+    
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get("confirmed") === "true") {
+      setSignupBanner("Your email has been confirmed successfully! You can now log in with your password.");
     }
   }, [location.state]);
 
@@ -55,6 +71,7 @@ export const LoginPage = () => {
 
   const handleGoogleLogin = async () => {
     try {
+      localStorage.setItem("oauth_intent", "login");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -81,38 +98,85 @@ export const LoginPage = () => {
       }
     } catch (error) {
       console.error(error);
-      toast.error(error.message || "Failed to login. Please check your credentials.");
+      const errMsg = error.message || "";
+      if (errMsg.includes("not confirmed") || errMsg.includes("Email not confirmed")) {
+        setShowResendBox(true);
+      }
+      toast.error(errMsg || "Failed to login. Please check your credentials.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleForgotPassword = async (e) => {
-    e.preventDefault();
-    if (!resetEmail) {
-      return toast.error("Please enter your email address");
+  const handleResendConfirmation = async () => {
+    const targetEmail = email.trim().toLowerCase() || resetEmail.trim().toLowerCase();
+    if (!targetEmail) {
+      return toast.error("Please enter your email address first.");
+    }
+    setResendLoading(true);
+    try {
+      await resendConfirmation(targetEmail);
+      toast.success(`A fresh confirmation email has been sent to ${targetEmail}. Please check your inbox and spam folder.`);
+      setShowResendBox(false);
+    } catch (err) {
+      console.error(err);
+      toast.error(err.message || "Could not resend confirmation email. Please verify the email address.");
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
+  // Step 1: User enters email -> Server generates secure 6-digit OTP -> Brevo sends OTP
+  const handleSendOtp = async (e) => {
+    if (e) e.preventDefault();
+    const cleanEmail = resetEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      return toast.error("Please enter your registered email address");
     }
     setLoading(true);
     try {
-      if (simulationMode) {
-        toast.success("Simulation mode: Recovery code generated!");
-        setResetSent(true);
-      } else {
-        await forgotPassword(resetEmail.trim().toLowerCase());
-        toast.success("A password reset link has been sent to your email!");
-        setResetSent(true);
-      }
+      const res = await sendOtp(cleanEmail);
+      toast.success(res.message || `A 6-digit verification code has been sent to ${cleanEmail}`);
+      setView("otp");
+      setOtpResendCountdown(60); // 60s cooldown for resend
     } catch (error) {
       console.error(error);
-      toast.error(error.message || "Could not send reset link. Try enabling simulation mode.");
+      toast.error(error.message || "Failed to send verification code. Please check your email address.");
     } finally {
       setLoading(false);
     }
   };
 
+  // Step 2: User enters OTP -> Server verifies OTP
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    const cleanEmail = resetEmail.trim().toLowerCase();
+    const cleanOtp = otpCode.trim();
+    if (!cleanEmail) {
+      return toast.error("Email address missing. Please start over.");
+    }
+    if (!cleanOtp || cleanOtp.length !== 6) {
+      return toast.error("Please enter the 6-digit verification code sent to your email");
+    }
+
+    setLoading(true);
+    try {
+      const res = await verifyOtp(cleanEmail, cleanOtp);
+      toast.success(res.message || "Verification code confirmed!");
+      setView("reset");
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message || "Invalid or expired verification code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Step 3: User creates new password -> Supabase Auth updates password
   const handleResetPassword = async (e) => {
     e.preventDefault();
-    if (!resetEmail) {
+    const cleanEmail = resetEmail.trim().toLowerCase();
+    if (!cleanEmail) {
       return toast.error("Please enter your registered email address");
     }
     if (!newPassword) {
@@ -127,30 +191,30 @@ export const LoginPage = () => {
 
     setLoading(true);
     try {
-      if (simulationMode) {
-        toast.success("Password updated successfully (Simulation Mode)!");
-        setView("login");
-        setResetSent(false);
-        setResetEmail("");
-      } else {
-        await resetPassword(newPassword, resetEmail.trim().toLowerCase());
-        toast.success("Your password has been successfully updated!");
-        setView("login");
-        setResetSent(false);
-        setResetEmail("");
-      }
+      const res = await resetPassword(newPassword, cleanEmail, otpCode.trim());
+      toast.success(res.message || "Your password has been successfully updated!");
+      setView("login");
+      setResetEmail("");
+      setOtpCode("");
+      setNewPassword("");
+      setConfirmNewPassword("");
     } catch (error) {
       console.error(error);
-      toast.error(error.message || "Failed to update password. Try using simulation mode if session expired.");
+      toast.error(error.message || "Failed to update password. Please check your verification code.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="container mx-auto flex flex-col items-center justify-center min-h-[calc(100vh-140px)] px-4 py-8">
-      
-      <div className="w-full max-w-md mb-4 flex justify-start">
+    <div 
+      className="w-full min-h-[calc(100vh-140px)] bg-[#F8F6F2] flex flex-col items-center justify-center px-4 py-8 cursor-pointer"
+      onClick={() => navigate("/")}
+    >
+      <div 
+        className="w-full max-w-md mb-4 flex justify-start cursor-default"
+        onClick={(e) => e.stopPropagation()}
+      >
         <Button
           variant="ghost"
           size="sm"
@@ -169,7 +233,10 @@ export const LoginPage = () => {
         </Button>
       </div>
 
-      <Card className="w-full max-w-md shadow-xl border border-slate-100 overflow-hidden bg-white/80 backdrop-blur-md">
+      <Card 
+        className="w-full max-w-md shadow-xl border border-slate-100 overflow-hidden bg-white/80 backdrop-blur-md cursor-default"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="h-2 bg-gradient-to-r from-primary to-slate-900 w-full" />
 
         {view === "login" && (
@@ -189,9 +256,35 @@ export const LoginPage = () => {
                   <div className="p-3.5 bg-amber-50/90 border border-amber-200/80 rounded-xl text-amber-900 text-sm flex items-start gap-3 shadow-xs">
                     <Mail className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                     <div className="flex-1 text-left">
-                      <p className="font-semibold text-amber-900 text-xs tracking-wide uppercase">Email Confirmation Required</p>
+                      <p className="font-semibold text-amber-900 text-xs tracking-wide uppercase">Email Notice</p>
                       <p className="text-amber-800 text-xs mt-0.5 font-medium leading-relaxed">{signupBanner}</p>
+                      <button
+                        type="button"
+                        onClick={handleResendConfirmation}
+                        disabled={resendLoading}
+                        className="mt-2 text-xs font-semibold text-amber-900 hover:underline flex items-center gap-1.5"
+                      >
+                        {resendLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                        Resend confirmation email
+                      </button>
                     </div>
+                  </div>
+                )}
+
+                {showResendBox && !signupBanner && (
+                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs flex items-center justify-between">
+                    <span className="font-medium">Need another confirmation link?</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={resendLoading}
+                      onClick={handleResendConfirmation}
+                      className="text-xs h-7 border-blue-300 text-blue-700 bg-white hover:bg-blue-100"
+                    >
+                      {resendLoading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Send className="h-3 w-3 mr-1" />}
+                      Resend
+                    </Button>
                   </div>
                 )}
 
@@ -303,133 +396,121 @@ export const LoginPage = () => {
                 <KeyRound className="h-6 w-6" />
               </div>
               <CardTitle className="text-2xl font-bold tracking-tight text-slate-900">
-                Reset Password
+                Forgot Password
               </CardTitle>
               <CardDescription className="text-slate-500 text-sm px-4">
-                {resetSent 
-                  ? "We've sent a recovery message to your email address."
-                  : "Enter your registered email address and we'll send you a secure link to reset your password."}
+                Enter your registered email address and we'll send a secure 6-digit verification code to your inbox.
               </CardDescription>
             </CardHeader>
 
-            {!resetSent ? (
-              <form onSubmit={handleForgotPassword}>
-                <CardContent className="space-y-5 pb-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="resetEmail" className="text-slate-700 font-medium">Email Address</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                      <Input
-                        id="resetEmail"
-                        type="email"
-                        placeholder="your-email@example.com"
-                        required
-                        value={resetEmail}
-                        onChange={(e) => setResetEmail(e.target.value)}
-                        className="pl-10 focus-visible:ring-primary border-slate-200"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="simulation-mode" className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 cursor-pointer">
-                        <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-                        No SMTP email configured?
-                      </Label>
-                      <button
-                        type="button"
-                        onClick={() => setSimulationMode(!simulationMode)}
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium transition-all ${
-                          simulationMode 
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                            : "bg-slate-200 text-slate-700 border border-slate-300"
-                        }`}
-                      >
-                        {simulationMode ? "Simulation ON" : "Use Simulation"}
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-slate-500 leading-relaxed">
-                      {simulationMode 
-                        ? "Simulation Mode will immediately let you proceed to the password update screen without waiting for email delivery."
-                        : "Enable simulation mode to bypass live email SMTP requirements and test the reset page instantly."}
-                    </p>
-                  </div>
-                </CardContent>
-
-                <CardFooter className="flex flex-col space-y-3 pt-0 pb-8">
-                  <Button
-                    type="submit"
-                    className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
-                    disabled={loading}
-                  >
-                    {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Send Password Reset Link"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="w-full text-slate-600 hover:text-slate-900 text-sm"
-                    onClick={() => {
-                      setView("login");
-                      setResetSent(false);
-                    }}
-                  >
-                    Cancel & Return to Sign In
-                  </Button>
-                </CardFooter>
-              </form>
-            ) : (
-              <CardContent className="space-y-6 pb-8 text-center">
-                <div className="flex justify-center">
-                  <CheckCircle2 className="h-14 w-14 text-emerald-500 animate-bounce" />
-                </div>
+            <form onSubmit={handleSendOtp}>
+              <CardContent className="space-y-5 pb-6">
                 <div className="space-y-2">
-                  <h4 className="text-md font-semibold text-slate-800">Check Your Email</h4>
-                  <p className="text-xs text-slate-600 leading-relaxed px-4">
-                    {simulationMode
-                      ? "In simulation mode, you can immediately access the password setting tab by clicking below."
-                      : `A password reset link was requested for ${resetEmail}. Please check your inbox and spam folders.`}
-                  </p>
-                </div>
-                
-                <div className="pt-2 flex flex-col gap-2">
-                  {simulationMode ? (
-                    <Button
-                      type="button"
-                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-                      onClick={() => {
-                        setView("reset");
-                        toast.success("Welcome to password update mockup!");
-                      }}
-                    >
-                      Proceed to New Password Form
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      className="w-full bg-slate-900 hover:bg-slate-800 text-white"
-                      onClick={() => {
-                        setView("reset");
-                        toast.success("Manual override: testing reset form.");
-                      }}
-                    >
-                      Bypass to Reset Form (Dev Test)
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="w-full text-slate-500"
-                    onClick={() => {
-                      setView("login");
-                      setResetSent(false);
-                    }}
-                  >
-                    Back to Sign In
-                  </Button>
+                  <Label htmlFor="resetEmail" className="text-slate-700 font-medium">Email Address</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                    <Input
+                      id="resetEmail"
+                      type="email"
+                      placeholder="your-email@example.com"
+                      required
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      className="pl-10 focus-visible:ring-primary border-slate-200"
+                    />
+                  </div>
                 </div>
               </CardContent>
-            )}
+
+              <CardFooter className="flex flex-col space-y-3 pt-0 pb-8">
+                <Button
+                  type="submit"
+                  className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
+                  disabled={loading}
+                >
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Send Verification Code"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full text-slate-600 hover:text-slate-900 text-sm"
+                  onClick={() => setView("login")}
+                >
+                  Cancel & Return to Sign In
+                </Button>
+              </CardFooter>
+            </form>
+          </>
+        )}
+
+        {view === "otp" && (
+          <>
+            <CardHeader className="space-y-2 text-center pt-8 pb-6">
+              <div className="mx-auto w-12 h-12 bg-sky-50 rounded-full flex items-center justify-center text-sky-600 mb-2">
+                <Mail className="h-6 w-6" />
+              </div>
+              <CardTitle className="text-2xl font-bold tracking-tight text-slate-900">
+                Enter Verification Code
+              </CardTitle>
+              <CardDescription className="text-slate-500 text-sm px-4">
+                We sent a 6-digit OTP code to <strong className="text-slate-800">{resetEmail}</strong>. Please enter it below.
+              </CardDescription>
+            </CardHeader>
+
+            <form onSubmit={handleVerifyOtp}>
+              <CardContent className="space-y-5 pb-6">
+                <div className="space-y-2">
+                  <Label htmlFor="otpCode" className="text-slate-700 font-medium">6-Digit OTP Code</Label>
+                  <div className="relative">
+                    <KeyRound className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                    <Input
+                      id="otpCode"
+                      type="text"
+                      maxLength={6}
+                      placeholder="123456"
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                      className="pl-10 tracking-widest text-lg font-mono text-center focus-visible:ring-primary border-slate-200"
+                    />
+                  </div>
+                  <p className="text-xs text-slate-500 text-center mt-1">
+                    Code expires in 10 minutes.
+                  </p>
+                </div>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSendOtp()}
+                    disabled={loading || otpResendCountdown > 0}
+                    className="text-xs font-semibold text-primary hover:underline disabled:text-slate-400 disabled:no-underline"
+                  >
+                    {otpResendCountdown > 0
+                      ? `Resend code in ${otpResendCountdown}s`
+                      : "Didn't receive code? Resend OTP"}
+                  </button>
+                </div>
+              </CardContent>
+
+              <CardFooter className="flex flex-col space-y-3 pt-0 pb-8">
+                <Button
+                  type="submit"
+                  className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
+                  disabled={loading || otpCode.length !== 6}
+                >
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Verify Code"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full text-slate-600 hover:text-slate-900 text-sm"
+                  onClick={() => setView("forgot")}
+                >
+                  Change Email Address
+                </Button>
+              </CardFooter>
+            </form>
           </>
         )}
 
@@ -440,27 +521,15 @@ export const LoginPage = () => {
                 <Lock className="h-6 w-6" />
               </div>
               <CardTitle className="text-2xl font-bold tracking-tight text-slate-900">
-                New Password
+                Create New Password
               </CardTitle>
               <CardDescription className="text-slate-500 text-sm">
-                Enter your new secure password below to complete the reset.
+                Enter your new secure password for <strong className="text-slate-800">{resetEmail}</strong>.
               </CardDescription>
             </CardHeader>
 
             <form onSubmit={handleResetPassword}>
               <CardContent className="space-y-5 pb-6">
-                <div className="space-y-2">
-                  <Label htmlFor="resetConfirmEmail" className="text-slate-700 font-medium">Confirm Email Address</Label>
-                  <Input
-                    id="resetConfirmEmail"
-                    type="email"
-                    placeholder="your-email@example.com"
-                    required
-                    value={resetEmail}
-                    onChange={(e) => setResetEmail(e.target.value)}
-                    className="focus-visible:ring-primary border-slate-200"
-                  />
-                </div>
                 <div className="space-y-2">
                   <Label htmlFor="newPassword" className="text-slate-700 font-medium">New Password</Label>
                   <div className="relative">
@@ -519,7 +588,8 @@ export const LoginPage = () => {
                   className="w-full text-slate-600 hover:text-slate-900 text-sm"
                   onClick={() => {
                     setView("login");
-                    setResetSent(false);
+                    setResetEmail("");
+                    setOtpCode("");
                   }}
                 >
                   Cancel
@@ -532,3 +602,4 @@ export const LoginPage = () => {
     </div>
   );
 };
+

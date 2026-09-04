@@ -15,9 +15,13 @@ import { AboutPage } from "@/src/pages/AboutPage";
 import { ServicesPage } from "@/src/pages/ServicesPage";
 import { ReconnectionServicePage } from "@/src/pages/ReconnectionServicePage";
 import { BillingDisputeServicePage } from "@/src/pages/BillingDisputeServicePage";
+import { OtherBillingServicePage } from "@/src/pages/OtherBillingServicePage";
 import { ContactPage } from "@/src/pages/ContactPage";
+import { BarangaysPage } from "@/src/pages/63barangay";
+import { BarangayTicketsPage } from "@/src/pages/BarangayTicketsPage";
 import { Toaster } from "@/components/ui/sonner";
 import { NotificationListener } from "@/src/components/NotificationListener";
+import { GoogleOnboardingModal } from "@/src/components/GoogleOnboardingModal";
 
 const ProtectedRoute = ({ children, adminOnly }) => {
   const { user, loading, isAdmin } = useAuth();
@@ -89,6 +93,7 @@ export default function App() {
         <div className="flex flex-col min-h-screen bg-[#F8F6F2]">
           <Navbar />
           <NotificationListener />
+          <GoogleOnboardingModal />
           <main className="flex-grow">
             <Routes>
               
@@ -97,6 +102,7 @@ export default function App() {
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/services/reconnection" element={<ReconnectionServicePage />} />
               <Route path="/services/billing-dispute" element={<BillingDisputeServicePage />} />
+              <Route path="/services/other-billing" element={<OtherBillingServicePage />} />
               <Route path="/contact" element={<ContactPage />} />
               
               <Route path="/login" element={<LoginPage />} />
@@ -108,6 +114,14 @@ export default function App() {
               
               <Route path="/admin" element={<ProtectedRoute adminOnly>
                   <AdminDashboard />
+                </ProtectedRoute>} />
+              
+              <Route path="/barangays" element={<ProtectedRoute adminOnly>
+                  <BarangaysPage />
+                </ProtectedRoute>} />
+              
+              <Route path="/barangays/:barangayName" element={<ProtectedRoute adminOnly>
+                  <BarangayTicketsPage />
                 </ProtectedRoute>} />
               
               <Route path="/profile" element={<ProtectedRoute>

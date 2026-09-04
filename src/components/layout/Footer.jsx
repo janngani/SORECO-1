@@ -55,7 +55,12 @@ export const Footer = () => {
     };
   }, []);
 
-  if (location.pathname.startsWith("/admin") || location.pathname.startsWith("/ticket")) {
+  if (
+    isAdmin || 
+    location.pathname.startsWith("/admin") || 
+    location.pathname.startsWith("/barangays") || 
+    location.pathname.startsWith("/ticket")
+  ) {
     return null;
   }
   return <footer className="bg-slate-900 text-slate-300 py-16 font-sans">

@@ -41,8 +41,12 @@ import {
   ChevronRight,
   Info,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Download,
+  Loader2
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import { toast } from "sonner";
 import {
   BarChart,
   Bar,
@@ -70,6 +74,7 @@ export const ConsumerTransactionHistoryModal = ({
   const [activeCategoryFilter, setActiveCategoryFilter] = useState("all");
   const [selectedRowIndex, setSelectedRowIndex] = useState(0);
   const [showBillReadingModal, setShowBillReadingModal] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   const consumerName = syncedUser?.fullName || consumer?.fullName || consumer?.consumerName || "Consumer";
   const accountNumber = syncedUser?.accountNumber || consumer?.accountNumber || "";
@@ -259,6 +264,201 @@ export const ConsumerTransactionHistoryModal = ({
     }, 0);
   }, [usageData]);
   const avgKwh = useMemo(() => Math.round((totalKwh / (usageData.length || 1)) * 10) / 10, [totalKwh, usageData]);
+
+  const handleDownloadLegalPdf = async () => {
+    try {
+      setIsGeneratingPdf(true);
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "legal" // 215.9 x 355.6 mm
+      });
+
+      const pageWidth = 215.9;
+      const margin = 14;
+      const contentWidth = pageWidth - margin * 2;
+      let y = 16;
+
+      // Header Banner
+      doc.setFillColor(234, 88, 12);
+      doc.roundedRect(margin, y, contentWidth, 24, 3, 3, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text("SORSOGON I ELECTRIC COOPERATIVE, INC. (SORECO-1)", margin + 8, y + 8);
+      
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "normal");
+      doc.text("Zone-5, Immaculada Concepcion St., Bulan, Sorsogon 4706 • Tel: (056) 555-0199", margin + 8, y + 14);
+      doc.setFont("helvetica", "bold");
+      doc.text("OFFICIAL STATEMENT OF ACCOUNT & ELECTRIC BILL READING (LEGAL 8.5\" x 14\")", margin + 8, y + 20);
+
+      y += 30;
+
+      // Consumer Identification Box
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(margin, y, contentWidth, 34, 2, 2, "FD");
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.text("CONSUMER IDENTIFICATION & SERVICE LOCATION", margin + 6, y + 6);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.text("Consumer Name:", margin + 6, y + 13);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${consumerName || "Member-Consumer"}`, margin + 36, y + 13);
+
+      doc.setFont("helvetica", "normal");
+      doc.text("Account No.:", margin + 6, y + 19);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(234, 88, 12);
+      doc.text(`${accountNumber || "10293847"}`, margin + 36, y + 19);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "normal");
+      doc.text("Service Address:", margin + 6, y + 25);
+      doc.text(`${address || "Bulan, Sorsogon"}`, margin + 36, y + 25);
+
+      doc.text("Rate Schedule:", margin + 110, y + 13);
+      doc.text("Residential 230V Single-Phase", margin + 135, y + 13);
+
+      doc.text("Billing Period:", margin + 110, y + 19);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${currentPeriod.label || "Current Cycle"}`, margin + 135, y + 19);
+
+      doc.setFont("helvetica", "normal");
+      doc.text("Due Date:", margin + 110, y + 25);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(220, 38, 38);
+      doc.text(`${currentPeriod.dueDate || "Due in 15 Days"}`, margin + 135, y + 25);
+
+      y += 40;
+
+      // Meter Reading Box
+      doc.setFillColor(254, 243, 199);
+      doc.setDrawColor(245, 158, 11);
+      doc.roundedRect(margin, y, contentWidth, 20, 2, 2, "FD");
+
+      doc.setTextColor(146, 64, 14);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.text("METER NO.", margin + 8, y + 6);
+      doc.text("PREVIOUS", margin + 45, y + 6);
+      doc.text("PRESENT", margin + 82, y + 6);
+      doc.text("MULTIPLIER", margin + 120, y + 6);
+      doc.text("TOTAL CONSUMPTION", margin + 150, y + 6);
+
+      doc.setFontSize(9.5);
+      doc.text(`${currentPeriod.meterNo || "MTR-88219"}`, margin + 8, y + 14);
+      doc.text(`${currentPeriod.prevReading || "14,200"}`, margin + 45, y + 14);
+      doc.text(`${currentPeriod.presReading || "14,225"}`, margin + 82, y + 14);
+      doc.text("1.00", margin + 120, y + 14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${(currentPeriod.kwh || 0).toFixed(1)} kWh`, margin + 150, y + 14);
+
+      y += 26;
+
+      // Unbundled Charges Header
+      doc.setFillColor(15, 23, 42);
+      doc.rect(margin, y, contentWidth, 7, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.text("UNBUNDLED CHARGE PARTICULARS", margin + 4, y + 5);
+      doc.text("RATE / BASIS", margin + 95, y + 5);
+      doc.text("CALCULATION", margin + 130, y + 5);
+      doc.text("AMOUNT (PHP)", margin + 162, y + 5);
+
+      y += 7;
+
+      const kwhVal = currentPeriod.kwh || 0;
+      const chargesList = [
+        { name: "Generation Charge", basis: "₱6.8420 / kWh", formula: `${kwhVal.toFixed(1)} × 6.8420`, amount: (kwhVal * 6.842).toFixed(2) },
+        { name: "Transmission System Charge (NGCP)", basis: "₱0.9120 / kWh", formula: `${kwhVal.toFixed(1)} × 0.9120`, amount: (kwhVal * 0.912).toFixed(2) },
+        { name: "System Loss Charge", basis: "₱0.6210 / kWh", formula: `${kwhVal.toFixed(1)} × 0.6210`, amount: (kwhVal * 0.621).toFixed(2) },
+        { name: "Distribution Network System", basis: "₱1.4500 / kWh", formula: `${kwhVal.toFixed(1)} × 1.4500`, amount: (kwhVal * 1.450).toFixed(2) },
+        { name: "Supply & Customer Care Fee", basis: "₱0.4100 / kWh + ₱12.00", formula: `${kwhVal.toFixed(1)} × 0.41 + 12`, amount: (kwhVal * 0.41 + 12).toFixed(2) },
+        { name: "Metering Retail Charge", basis: "Fixed Monthly", formula: "Flat Rate", amount: "5.00" },
+        { name: "Universal Charges (SPUG, Env., RED)", basis: "₱0.1838 / kWh", formula: `${kwhVal.toFixed(1)} × 0.1838`, amount: (kwhVal * 0.1838).toFixed(2) },
+        { name: "Value Added Tax (12% ERC VAT)", basis: "12% of Billed Tariff", formula: "Subtotal × 0.12", amount: ((kwhVal * 10.235 + 17) * 0.12).toFixed(2) },
+        { name: "Senior Citizen Subsidy / Local Franchise Tax", basis: "₱0.0120 / kWh", formula: `${kwhVal.toFixed(1)} × 0.012`, amount: (kwhVal * 0.012).toFixed(2) },
+      ];
+
+      let runningTotal = 0;
+      chargesList.forEach((ch, idx) => {
+        const amtNum = parseFloat(ch.amount) || 0;
+        runningTotal += amtNum;
+        if (idx % 2 === 0) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(margin, y, contentWidth, 6.5, "F");
+        }
+        doc.setTextColor(30, 41, 59);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.text(ch.name, margin + 4, y + 4.5);
+        doc.text(ch.basis, margin + 95, y + 4.5);
+        doc.text(ch.formula, margin + 130, y + 4.5);
+        doc.setFont("helvetica", "bold");
+        doc.text(`PHP ${amtNum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, margin + 162, y + 4.5);
+        y += 6.5;
+      });
+
+      y += 4;
+
+      // Total Due Highlight Banner
+      doc.setFillColor(234, 88, 12);
+      doc.roundedRect(margin, y, contentWidth, 16, 2, 2, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("TOTAL CURRENT AMOUNT DUE:", margin + 8, y + 10.5);
+      doc.setFontSize(13);
+      doc.text(`PHP ${runningTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, margin + 135, y + 10.5);
+
+      y += 22;
+
+      // Important Notice Box
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(203, 213, 225);
+      doc.roundedRect(margin, y, contentWidth, 38, 2, 2, "FD");
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.text("BILLING ADVISORY & COOPERATIVE NOTICES:", margin + 6, y + 7);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.text("1. Please settle this account on or before the due date to avoid service disconnection and 2% late charge.", margin + 6, y + 13);
+      doc.text("2. Pay via SORECO-1 Main Office (Bulan), authorized collection partners, GCash, or Maya.", margin + 6, y + 18);
+      doc.text("3. Official electronic statement of account issued pursuant to Energy Regulatory Commission (ERC) guidelines.", margin + 6, y + 23);
+      doc.text("4. 24/7 Hotline for line emergencies and immediate assistance: (056) 555-0199 / 0917-555-SORECO.", margin + 6, y + 28);
+      doc.text(`5. Verification reference: S1-LEGAL-${accountNumber || "10293847"}-${Date.now().toString().slice(-6)}`, margin + 6, y + 33);
+
+      y += 46;
+
+      // Legal Footer Note
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.4);
+      doc.line(margin, y, margin + contentWidth, y);
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "italic");
+      doc.setTextColor(100, 116, 139);
+      doc.text("SORECO-1 Document Management System • Format: US Legal (215.9 mm × 355.6 mm / 8.5\" × 14\") • Page 1 of 1", margin, y + 5);
+
+      const filename = `SORECO1_Bill_${accountNumber || "10293847"}_Legal.pdf`;
+      doc.save(filename);
+      toast.success("Downloaded Legal-size bill PDF successfully!");
+    } catch (err) {
+      console.error("PDF generation error:", err);
+      toast.error("Failed to generate PDF: " + err.message);
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
 
   if (!consumer) return null;
 
@@ -625,12 +825,26 @@ export const ConsumerTransactionHistoryModal = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 self-start sm:self-auto">
+                        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleDownloadLegalPdf}
+                            disabled={isGeneratingPdf}
+                            className="h-8 text-xs font-bold gap-1.5 bg-white text-orange-700 hover:bg-orange-50 border border-white/60 shadow-sm rounded-lg"
+                          >
+                            {isGeneratingPdf ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Download className="h-3.5 w-3.5" />
+                            )}
+                            Download PDF (Legal Size)
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => window.print()}
-                            className="h-8 text-xs font-bold gap-1.5 border-orange-400 text-slate-200 hover:bg-orange-600 hover:text-white rounded-lg"
+                            className="h-8 text-xs font-bold gap-1.5 border-orange-400 text-white hover:bg-orange-600 hover:text-white rounded-lg"
                           >
                             <Printer className="h-3.5 w-3.5" /> Print Statement
                           </Button>
@@ -845,9 +1059,8 @@ export const ConsumerTransactionHistoryModal = ({
                   >
                     <option value="all">All Categories</option>
                     <option value="billing">Billing Dispute</option>
+                    <option value="other-billing">Other Billing Issue</option>
                     <option value="reconnection">Reconnection</option>
-                    <option value="outage">Power Outage / Line Fault</option>
-                    <option value="general">General Requests</option>
                   </select>
                 </div>
               </div>

@@ -4,6 +4,7 @@ import { compressImage } from "@/src/lib/imageCompressor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
@@ -50,21 +51,40 @@ import {
   X,
   ZoomIn,
   Download,
-  History
+  History,
+  HelpCircle,
+  Pencil,
+  GripVertical,
+  ArrowUp,
+  ArrowDown
 } from "lucide-react";
 import { ConsumerTransactionHistoryModal } from "@/src/components/ConsumerTransactionHistoryModal";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { BarChart, Bar, LineChart, Line, PieChart, Pie, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 export const AdminDashboard = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const searchParams = new URLSearchParams(location.search);
+  const urlBarangay = searchParams.get("barangay") || "";
+
   const [activeTab, setActiveTab] = useState("analytics");
   const [tickets, setTickets] = useState([]);
   const [ticketToDelete, setTicketToDelete] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
+  const [editingAnnouncement, setEditingAnnouncement] = useState(null);
+  const [draggedAnnouncementIndex, setDraggedAnnouncementIndex] = useState(null);
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Feedback States
+  const [feedbackRatingFilter, setFeedbackRatingFilter] = useState("all");
+  const [feedbackDateFilter, setFeedbackDateFilter] = useState("");
+  const [feedbackServiceFilter, setFeedbackServiceFilter] = useState("all");
+
+  // Multi-series chart states
+  const [timeSeriesFilter, setTimeSeriesFilter] = useState("monthly");
+  const [timeSeriesTypeFilter, setTimeSeriesTypeFilter] = useState("all");
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -296,6 +316,71 @@ export const AdminDashboard = () => {
     }
   };
 
+  const handleEditAnnouncement = (ann) => {
+    setEditingAnnouncement({
+      id: ann.id,
+      title: ann.title || "",
+      content: ann.content || ""
+    });
+  };
+
+  const handleSaveEditAnnouncement = async (e) => {
+    if (e) e.preventDefault();
+    if (!editingAnnouncement) return;
+    try {
+      await api.announcements.update(editingAnnouncement.id, {
+        title: editingAnnouncement.title,
+        content: editingAnnouncement.content
+      });
+      toast.success("Announcement updated successfully");
+      setEditingAnnouncement(null);
+      fetchData();
+    } catch (error) {
+      toast.error("Failed to update announcement: " + error.message);
+    }
+  };
+
+  const handleAnnouncementDragStart = (index, e) => {
+    setDraggedAnnouncementIndex(index);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleAnnouncementDragOver = (index, e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleAnnouncementDrop = async (targetIndex, e) => {
+    e.preventDefault();
+    if (draggedAnnouncementIndex === null || draggedAnnouncementIndex === targetIndex) return;
+    const items = [...announcements];
+    const [moved] = items.splice(draggedAnnouncementIndex, 1);
+    items.splice(targetIndex, 0, moved);
+    setAnnouncements(items);
+    setDraggedAnnouncementIndex(null);
+    try {
+      await api.announcements.reorder(items);
+      toast.success("Announcement order saved!");
+    } catch (err) {
+      console.error("Failed to save reorder", err);
+    }
+  };
+
+  const handleMoveAnnouncement = async (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= announcements.length) return;
+    const items = [...announcements];
+    const [moved] = items.splice(index, 1);
+    items.splice(targetIndex, 0, moved);
+    setAnnouncements(items);
+    try {
+      await api.announcements.reorder(items);
+      toast.success("Announcement order updated!");
+    } catch (err) {
+      console.error("Order error", err);
+    }
+  };
+
   const handleDeleteTicket = async () => {
     if (!ticketToDelete) return;
     try {
@@ -441,12 +526,15 @@ export const AdminDashboard = () => {
       (urgencyFilter === "normal" && ticket.isUrgent === 0);
 
     const statusMatch = statusTab === "all" || 
-      (statusTab === "open" && (ticket.status === "pending" || ticket.status === "reviewing" || ticket.status === "dispatched")) ||
+      (statusTab === "pending" && ticket.status === "pending") ||
+      (statusTab === "open" && ticket.status === "pending") ||
       ticket.status === statusTab;
 
     const typeMatch = typeFilter === "all" || 
       (ticket.type && ticket.type.toLowerCase() === typeFilter.toLowerCase()) ||
       (ticket.category && ticket.category.toLowerCase().includes(typeFilter.toLowerCase()));
+
+    const barangayMatch = !urlBarangay || (ticket.address && ticket.address.toLowerCase().includes(urlBarangay.toLowerCase()));
 
     let dateMatch = true;
     if (startDate || endDate) {
@@ -462,7 +550,7 @@ export const AdminDashboard = () => {
         if (ticketDate > end) dateMatch = false;
       }
     }
-    return searchMatch && urgencyMatch && statusMatch && typeMatch && dateMatch;
+    return searchMatch && urgencyMatch && statusMatch && typeMatch && barangayMatch && dateMatch;
   }).sort((a, b) => {
     const dateA = new Date(a.createdAt || 0).getTime();
     const dateB = new Date(b.createdAt || 0).getTime();
@@ -474,7 +562,120 @@ export const AdminDashboard = () => {
     return msgs.length === 0 || msgs[msgs.length - 1]?.senderId !== "admin";
   }).length;
 
-  return <div className="container mx-auto px-4 py-8 max-w-7xl">
+  const getFeedbackChartData = () => {
+    const feedbacks = tickets.filter((t) => t.feedback).filter(t => {
+      if (feedbackServiceFilter !== "all" && t.type !== feedbackServiceFilter) return false;
+      if (feedbackDateFilter) {
+        const ticketDate = new Date(t.feedback.createdAt);
+        const filterDate = new Date(feedbackDateFilter);
+        if (ticketDate.getFullYear() !== filterDate.getFullYear() || 
+            ticketDate.getMonth() !== filterDate.getMonth() || 
+            ticketDate.getDate() !== filterDate.getDate()) {
+          return false;
+        }
+      }
+      return true;
+    });
+    const dataMap = {};
+    
+    feedbacks.forEach(t => {
+      const dateObj = new Date(t.feedback.createdAt);
+      let key = dateObj.toLocaleDateString();
+      let timestamp = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
+      
+      if (!dataMap[key]) {
+        dataMap[key] = { key, count: 0, sum: 0, timestamp };
+      }
+      dataMap[key].count += 1;
+      dataMap[key].sum += t.feedback.rating;
+    });
+
+    return Object.values(dataMap)
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map(item => ({
+        name: item.key,
+        averageRating: Number((item.sum / item.count).toFixed(1))
+      }));
+  };
+
+  const getMultiSeriesLineChartData = () => {
+    const dataMap = {};
+    tickets.forEach(t => {
+      const d = new Date(t.createdAt || Date.now());
+      let key = d.toLocaleDateString();
+      if (timeSeriesFilter === "weekly") {
+        key = `Week of ${d.toLocaleDateString()}`;
+      } else if (timeSeriesFilter === "monthly") {
+        key = d.toLocaleString('default', { month: 'short', year: 'numeric' });
+      } else if (timeSeriesFilter === "annual") {
+        key = String(d.getFullYear());
+      }
+      const timestamp = new Date(d.getFullYear(), d.getMonth(), timeSeriesFilter === "daily" ? d.getDate() : 1).getTime();
+
+      if (!dataMap[timestamp]) {
+        dataMap[timestamp] = { name: key, timestamp, billing: 0, reconnection: 0, "other-billing": 0 };
+      }
+      const type = t.type || "billing";
+      if (dataMap[timestamp][type] !== undefined) {
+        dataMap[timestamp][type] += 1;
+      } else {
+        dataMap[timestamp]["billing"] += 1;
+      }
+    });
+
+    return Object.values(dataMap)
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map(item => {
+        const res = { name: item.name };
+        if (timeSeriesTypeFilter === "all" || timeSeriesTypeFilter === "billing") res["Billing Dispute"] = item.billing;
+        if (timeSeriesTypeFilter === "all" || timeSeriesTypeFilter === "reconnection") res["Reconnection"] = item.reconnection;
+        if (timeSeriesTypeFilter === "all" || timeSeriesTypeFilter === "other-billing") res["Other Billing Issue"] = item["other-billing"];
+        return res;
+      });
+  };
+
+  const getDonutChartData = () => {
+    const counts = { billing: 0, reconnection: 0, "other-billing": 0 };
+    tickets.forEach(t => {
+      const type = t.type || "billing";
+      if (counts[type] !== undefined) counts[type] += 1;
+      else counts.billing += 1;
+    });
+    return [
+      { name: "Billing Dispute", value: counts.billing, color: "#3b82f6" },
+      { name: "Reconnection", value: counts.reconnection, color: "#f59e0b" },
+      { name: "Other Billing Issue", value: counts["other-billing"], color: "#8b5cf6" }
+    ];
+  };
+
+  const getOverallRatingsStats = () => {
+    const feedbacks = tickets.filter(t => t.feedback);
+    let total = 0;
+    feedbacks.forEach(f => total += f.feedback.rating);
+    const avg = feedbacks.length > 0 ? (total / feedbacks.length).toFixed(1) : "0.0";
+    const percentage = feedbacks.length > 0 ? Math.round((total / (feedbacks.length * 5)) * 100) : 0;
+    return { avg, percentage, count: feedbacks.length };
+  };
+
+  const filteredFeedbacks = tickets
+    .filter((t) => t.feedback)
+    .filter((t) => feedbackRatingFilter === "all" || t.feedback.rating === parseInt(feedbackRatingFilter))
+    .filter((t) => {
+      if (feedbackServiceFilter === "all") return true;
+      return t.type === feedbackServiceFilter;
+    })
+    .filter((t) => {
+      if (!feedbackDateFilter) return true;
+      const ticketDate = new Date(t.feedback.createdAt);
+      const filterDate = new Date(feedbackDateFilter);
+      return ticketDate.getFullYear() === filterDate.getFullYear() && 
+             ticketDate.getMonth() === filterDate.getMonth() && 
+             ticketDate.getDate() === filterDate.getDate();
+    })
+    .sort((a, b) => new Date(b.feedback.createdAt) - new Date(a.feedback.createdAt));
+
+  return <div className="min-h-screen bg-[#F8F6F2] py-8">
+      <div className="container mx-auto px-4 max-w-7xl space-y-6">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-900">Admin Control Center</h1>
         <p className="text-slate-500">Manage consumer requests and cooperative announcements</p>
@@ -502,15 +703,6 @@ export const AdminDashboard = () => {
           </TabsTrigger>
           <TabsTrigger value="feedbacks" className="gap-2 rounded-lg">
             <Star className="h-4 w-4" /> Feedbacks
-          </TabsTrigger>
-          <TabsTrigger value="inquiries" className="gap-2 rounded-lg relative">
-            <Mail className="h-4 w-4" /> 
-            <span>Inquiries</span>
-            {pendingInquiriesCount > 0 && (
-              <span className="flex h-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white shadow-sm">
-                {pendingInquiriesCount}
-              </span>
-            )}
           </TabsTrigger>
           <TabsTrigger value="settings" className="gap-2 rounded-lg">
             <Settings className="h-4 w-4" /> Settings
@@ -575,9 +767,9 @@ export const AdminDashboard = () => {
                     {tickets.slice(0, 5).map((ticket) => <div key={ticket.id} className="flex items-center gap-4 p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
                         <div className={cn(
     "h-10 w-10 rounded-full flex items-center justify-center",
-    ticket.type === "billing" ? "bg-blue-100 text-blue-600" : "bg-orange-100 text-orange-600"
+    ticket.type === "billing" ? "bg-blue-100 text-blue-600" : ticket.type === "other-billing" ? "bg-purple-100 text-purple-600" : "bg-orange-100 text-orange-600"
   )}>
-                          {ticket.type === "billing" ? <FileText className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
+                          {ticket.type === "billing" ? <FileText className="h-5 w-5" /> : ticket.type === "other-billing" ? <HelpCircle className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
                         </div>
                         <div className="flex-grow">
                           <p className="text-sm font-bold text-slate-900">{ticket.consumerName}</p>
@@ -592,6 +784,8 @@ export const AdminDashboard = () => {
               </CardContent>
             </Card>
           </div>
+
+
         </TabsContent>
 
         <TabsContent value="tickets" className="space-y-6">
@@ -613,17 +807,17 @@ export const AdminDashboard = () => {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => setStatusTab(statusTab === "open" ? "all" : "open")}
+              onClick={() => setStatusTab(statusTab === "pending" ? "all" : "pending")}
               className={cn(
                 "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all border shadow-sm",
-                statusTab === "open"
-                  ? "bg-slate-900 text-white border-slate-900 ring-2 ring-slate-200"
+                statusTab === "pending"
+                  ? "bg-amber-600 text-white border-amber-600 ring-2 ring-amber-200"
                   : "bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
               )}
             >
-              <span>Open</span>
-              <span className={cn("px-2 py-0.5 rounded-full text-xs font-extrabold", statusTab === "open" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-800")}>
-                {stats.open}
+              <span>Pending</span>
+              <span className={cn("px-2 py-0.5 rounded-full text-xs font-extrabold", statusTab === "pending" ? "bg-white/20 text-white" : "bg-amber-50 text-amber-800")}>
+                {stats.pending}
               </span>
             </button>
 
@@ -678,7 +872,7 @@ export const AdminDashboard = () => {
               </span>
             </button>
 
-            {(statusTab !== "all" || urgencyFilter !== "all" || typeFilter !== "all" || searchFilter) && (
+            {(statusTab !== "all" || urgencyFilter !== "all" || typeFilter !== "all" || searchFilter || urlBarangay) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -689,6 +883,7 @@ export const AdminDashboard = () => {
                   setSearchFilter("");
                   setStartDate("");
                   setEndDate("");
+                  if (urlBarangay) navigate("/admin");
                 }}
                 className="text-xs text-red-500 hover:text-red-700 hover:bg-red-50 ml-auto"
               >
@@ -712,20 +907,25 @@ export const AdminDashboard = () => {
               
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
-                  Status <span className="text-slate-400">▼</span>
+                  brgy <span className="text-slate-400">▼</span>
                 </label>
-                <select
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  value={statusTab}
-                  onChange={(e) => setStatusTab(e.target.value)}
+                <div 
+                  onClick={() => navigate('/barangays')}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between hover:bg-slate-100 transition-colors"
                 >
-                  <option value="all">All Statuses</option>
-                  <option value="open">Open Requests</option>
-                  <option value="pending">Pending</option>
-                  <option value="reviewing">Reviewing</option>
-                  <option value="dispatched">Crew Dispatched</option>
-                  <option value="resolved">Resolved</option>
-                </select>
+                  <span className="truncate">{urlBarangay || "Barangay"}</span>
+                  {urlBarangay && (
+                    <div 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate('/admin');
+                      }}
+                      className="text-slate-400 hover:text-red-500 rounded-full ml-2 w-4 h-4 flex items-center justify-center font-bold"
+                    >
+                      ×
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -739,9 +939,8 @@ export const AdminDashboard = () => {
                 >
                   <option value="all">All Types</option>
                   <option value="billing">Billing Dispute</option>
+                  <option value="other-billing">Other Billing Issue</option>
                   <option value="reconnection">Reconnection</option>
-                  <option value="outage">Power Outage / Line Fault</option>
-                  <option value="general">General Request</option>
                 </select>
               </div>
 
@@ -883,84 +1082,367 @@ export const AdminDashboard = () => {
         </TabsContent>
 
         <TabsContent value="announcements" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Card className="lg:col-span-1 border-slate-100 shadow-sm h-fit">
-              <CardHeader>
-                <CardTitle>New Announcement</CardTitle>
-                <CardDescription>Publish a notice to all consumers</CardDescription>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="lg:col-span-4 border-slate-100 shadow-sm h-fit">
+              <CardHeader className="bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-t-xl py-5">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Megaphone className="h-5 w-5" /> New Public Notice
+                </CardTitle>
+                <CardDescription className="text-orange-100 text-xs">
+                  Broadcast maintenance advisories or urgent news to consumers
+                </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-6">
                 <form onSubmit={handleAddAnnouncement} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="title">Title</Label>
+                    <Label htmlFor="title" className="text-xs font-semibold text-slate-700">Notice Headline</Label>
                     <Input
-    id="title"
-    placeholder="e.g., Scheduled Maintenance"
-    required
-    value={newAnnouncement.title}
-    onChange={(e) => setNewAnnouncement({ ...newAnnouncement, title: e.target.value })}
-  />
+                      id="title"
+                      placeholder="e.g., Scheduled Feeder Maintenance - Zone 3 & 4"
+                      required
+                      value={newAnnouncement.title}
+                      onChange={(e) => setNewAnnouncement({ ...newAnnouncement, title: e.target.value })}
+                      className="text-sm focus-visible:ring-orange-500"
+                    />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="content">Content</Label>
+                    <Label htmlFor="content" className="text-xs font-semibold text-slate-700">Full Announcement Content</Label>
                     <Textarea
-    id="content"
-    placeholder="Provide details about the interruption or news..."
-    className="min-h-[120px]"
-    required
-    value={newAnnouncement.content}
-    onChange={(e) => setNewAnnouncement({ ...newAnnouncement, content: e.target.value })}
-  />
+                      id="content"
+                      placeholder="Specify affected barangays, duration, restoration estimates, and precautionary measures..."
+                      className="min-h-[140px] text-sm focus-visible:ring-orange-500"
+                      required
+                      value={newAnnouncement.content}
+                      onChange={(e) => setNewAnnouncement({ ...newAnnouncement, content: e.target.value })}
+                    />
                   </div>
-                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90">
+                  <Button type="submit" className="w-full bg-[#E65100] hover:bg-[#D84315] text-white font-bold h-11 rounded-xl shadow-md">
                     <Plus className="h-4 w-4 mr-2" /> Publish Notice
                   </Button>
                 </form>
               </CardContent>
             </Card>
 
-            <Card className="lg:col-span-2 border-slate-100 shadow-sm">
-              <CardHeader>
-                <CardTitle>Manage Announcements</CardTitle>
-                <CardDescription>View and delete existing notices</CardDescription>
+            <Card className="lg:col-span-8 border-slate-100 shadow-sm">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                <div>
+                  <CardTitle className="text-lg font-bold flex items-center gap-2">
+                    <span>Manage Public Announcements</span>
+                    <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                      {announcements.length} {announcements.length === 1 ? "Notice" : "Notices"}
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Drag items or click arrows to sort how notices display on the Landing Page
+                  </CardDescription>
+                </div>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {announcements.map((ann) => <div key={ann.id} className="p-4 border rounded-xl bg-slate-50/50 flex justify-between items-start gap-4">
-                      <div className="space-y-1">
-                        <h4 className="font-bold text-slate-900">{ann.title}</h4>
-                        <p className="text-sm text-slate-600">{ann.content}</p>
-                        <p className="text-[10px] text-slate-400 uppercase tracking-wider">
-                          Published: {ann.createdAt ? new Date(ann.createdAt).toLocaleString() : "Just now..."}
-                        </p>
+              <CardContent className="pt-4">
+                <div className="space-y-3">
+                  {announcements.map((ann, index) => (
+                    <div
+                      key={ann.id}
+                      draggable
+                      onDragStart={(e) => handleAnnouncementDragStart(index, e)}
+                      onDragOver={(e) => handleAnnouncementDragOver(index, e)}
+                      onDrop={(e) => handleAnnouncementDrop(index, e)}
+                      className={cn(
+                        "p-4 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white",
+                        draggedAnnouncementIndex === index 
+                          ? "opacity-50 border-dashed border-orange-500 bg-orange-50/40 shadow-inner" 
+                          : "border-slate-200 hover:border-orange-300 hover:shadow-md"
+                      )}
+                    >
+                      {/* Left: Drag Handle & Ordering Info */}
+                      <div className="flex items-start sm:items-center gap-3 w-full sm:w-auto">
+                        <div 
+                          className="cursor-grab active:cursor-grabbing p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 transition-colors"
+                          title="Drag to reorder"
+                        >
+                          <GripVertical className="h-5 w-5" />
+                        </div>
+
+                        <span className="h-6 w-6 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
+                          #{index + 1}
+                        </span>
+
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <h4 className="font-bold text-slate-900 text-sm leading-tight line-clamp-1">{ann.title}</h4>
+                          <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">{ann.content}</p>
+                          <p className="text-[10px] text-slate-400 font-medium">
+                            Published: {ann.createdAt ? new Date(ann.createdAt).toLocaleString() : "Just now"}
+                          </p>
+                        </div>
                       </div>
-                      <Button
-    variant="ghost"
-    size="icon"
-    className="text-slate-400 hover:text-red-600 hover:bg-red-50"
-    onClick={() => handleDeleteAnnouncement(ann.id)}
-  >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>)}
-                  {announcements.length === 0 && <div className="text-center py-12 text-slate-400">
-                      No announcements published yet.
-                    </div>}
+
+                      {/* Right: Actions (Move up/down, Edit, Delete) */}
+                      <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 w-full sm:w-auto justify-end">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={index === 0}
+                          onClick={() => handleMoveAnnouncement(index, -1)}
+                          className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                          title="Move up"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={index === announcements.length - 1}
+                          onClick={() => handleMoveAnnouncement(index, 1)}
+                          className="h-8 w-8 text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                          title="Move down"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+
+                        {/* Working Edit Button */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditAnnouncement(ann)}
+                          className="h-8 text-xs font-semibold gap-1.5 border-slate-200 text-slate-700 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 rounded-lg"
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        </Button>
+
+                        {/* Delete Button */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                          onClick={() => handleDeleteAnnouncement(ann.id)}
+                          title="Delete notice"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {announcements.length === 0 && (
+                    <div className="text-center py-16 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-sm">
+                      <Megaphone className="h-8 w-8 mx-auto mb-2 text-slate-300" />
+                      No announcements published yet. Use the form on the left to broadcast your first advisory.
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
           </div>
+
+          {/* Working Edit Announcement Modal */}
+          <Dialog open={!!editingAnnouncement} onOpenChange={(open) => !open && setEditingAnnouncement(null)}>
+            <DialogContent className="sm:max-w-[550px] bg-white rounded-2xl p-6">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Pencil className="h-5 w-5 text-orange-600" /> Edit Announcement
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500">
+                  Update the headline and detailed content for this notice. Changes take effect on the landing page immediately.
+                </DialogDescription>
+              </DialogHeader>
+
+              {editingAnnouncement && (
+                <form onSubmit={handleSaveEditAnnouncement} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-title" className="text-xs font-semibold text-slate-700">Notice Headline</Label>
+                    <Input
+                      id="edit-title"
+                      required
+                      value={editingAnnouncement.title}
+                      onChange={(e) => setEditingAnnouncement({ ...editingAnnouncement, title: e.target.value })}
+                      className="text-sm focus-visible:ring-orange-500"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-content" className="text-xs font-semibold text-slate-700">Detailed Information</Label>
+                    <Textarea
+                      id="edit-content"
+                      required
+                      className="min-h-[160px] text-sm focus-visible:ring-orange-500"
+                      value={editingAnnouncement.content}
+                      onChange={(e) => setEditingAnnouncement({ ...editingAnnouncement, content: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setEditingAnnouncement(null)}
+                      className="rounded-xl"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      className="bg-[#E65100] hover:bg-[#D84315] text-white font-bold rounded-xl shadow-md"
+                    >
+                      <Save className="h-4 w-4 mr-1.5" /> Save Changes
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
-        <TabsContent value="feedbacks">
+        <TabsContent value="feedbacks" className="space-y-6">
+          {/* Multi-Series Time-Series Line Chart Card */}
+          <Card className="border-slate-100 shadow-sm">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
+              <div>
+                <CardTitle>Service Request Trends Over Time</CardTitle>
+                <CardDescription>Multi-series volume tracking for Billing Dispute, Reconnection, and Other Billing Issues</CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={timeSeriesFilter} onValueChange={setTimeSeriesFilter}>
+                  <SelectTrigger className="w-[130px] text-xs">
+                    <SelectValue placeholder="Time Period" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily">Daily</SelectItem>
+                    <SelectItem value="weekly">Weekly</SelectItem>
+                    <SelectItem value="monthly">Monthly</SelectItem>
+                    <SelectItem value="annual">Annual</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={timeSeriesTypeFilter} onValueChange={setTimeSeriesTypeFilter}>
+                  <SelectTrigger className="w-[160px] text-xs">
+                    <SelectValue placeholder="Request Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Service Types</SelectItem>
+                    <SelectItem value="billing">Billing Dispute</SelectItem>
+                    <SelectItem value="reconnection">Reconnection</SelectItem>
+                    <SelectItem value="other-billing">Other Billing Issue</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent className="h-[320px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={getMultiSeriesLineChartData()} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#64748b" }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#64748b" }} dx={-10} />
+                  <Tooltip contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)" }} />
+                  <Legend verticalAlign="top" height={36} />
+                  {(timeSeriesTypeFilter === "all" || timeSeriesTypeFilter === "billing") && (
+                    <Line type="monotone" dataKey="Billing Dispute" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                  )}
+                  {(timeSeriesTypeFilter === "all" || timeSeriesTypeFilter === "reconnection") && (
+                    <Line type="monotone" dataKey="Reconnection" stroke="#f59e0b" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                  )}
+                  {(timeSeriesTypeFilter === "all" || timeSeriesTypeFilter === "other-billing") && (
+                    <Line type="monotone" dataKey="Other Billing Issue" stroke="#8b5cf6" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                  )}
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Donut Chart & Overall Ratings Card Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="border-slate-100 shadow-sm">
+              <CardHeader>
+                <CardTitle>Frequent Request Distribution</CardTitle>
+                <CardDescription>Percentage breakdown of frequent requests for the three services</CardDescription>
+              </CardHeader>
+              <CardContent className="h-[280px] flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={getDonutChartData()}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={65}
+                      outerRadius={95}
+                      paddingAngle={5}
+                      dataKey="value"
+                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {getDonutChartData().map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)" }} />
+                    <Legend verticalAlign="bottom" height={36} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-100 shadow-sm bg-gradient-to-br from-slate-900 to-slate-800 text-white flex flex-col justify-between">
+              <CardHeader>
+                <CardTitle className="text-amber-400 flex items-center gap-2">
+                  <Star className="h-5 w-5 fill-amber-400 text-amber-400" /> Overall Ratings & Satisfaction Score
+                </CardTitle>
+                <CardDescription className="text-slate-300">
+                  Accomplished member-consumer feedback metrics
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-baseline gap-3">
+                  <span className="text-6xl font-black font-poppins">{getOverallRatingsStats().avg}</span>
+                  <div className="space-y-1">
+                    <span className="text-xl font-bold text-amber-300">/ 5.0 Rating</span>
+                    <p className="text-xs text-slate-300">Based on {getOverallRatingsStats().count} verified resolved consumer ratings</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span>Overall Satisfaction Percentage</span>
+                    <span className="text-amber-300">{getOverallRatingsStats().percentage}%</span>
+                  </div>
+                  <div className="w-full bg-slate-700 h-2.5 rounded-full overflow-hidden">
+                    <div className="bg-gradient-to-r from-amber-400 to-orange-500 h-full rounded-full" style={{ width: `${getOverallRatingsStats().percentage}%` }} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
           <Card className="border-slate-100 shadow-sm overflow-hidden">
-            <CardHeader>
-              <CardTitle>Consumer Feedbacks</CardTitle>
-              <CardDescription>Review ratings and comments from resolved tickets</CardDescription>
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
+              <div>
+                <CardTitle>Consumer Feedbacks</CardTitle>
+                <CardDescription>Review ratings and comments from resolved tickets</CardDescription>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Select value={feedbackServiceFilter} onValueChange={setFeedbackServiceFilter}>
+                  <SelectTrigger className="w-full sm:w-[220px]">
+                    <SelectValue placeholder="Filter by service" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Services</SelectItem>
+                    <SelectItem value="billing">Billing Error / Discrepancy</SelectItem>
+                    <SelectItem value="reconnection">Reconnection Service</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={feedbackRatingFilter} onValueChange={setFeedbackRatingFilter}>
+                  <SelectTrigger className="w-full sm:w-[160px]">
+                    <SelectValue placeholder="Filter by rating" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Ratings</SelectItem>
+                    <SelectItem value="5">5 Stars</SelectItem>
+                    <SelectItem value="4">4 Stars</SelectItem>
+                    <SelectItem value="3">3 Stars</SelectItem>
+                    <SelectItem value="2">2 Stars</SelectItem>
+                    <SelectItem value="1">1 Star</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {tickets.filter((t) => t.feedback).length > 0 ? tickets.filter((t) => t.feedback).map((ticket) => <div key={ticket.id} className="p-4 border rounded-xl bg-slate-50/50 flex flex-col gap-3">
+                {filteredFeedbacks.length > 0 ? filteredFeedbacks.map((ticket) => <div key={ticket.id} className="p-4 border rounded-xl bg-slate-50/50 flex flex-col gap-3">
                       <div className="flex justify-between items-start">
                         <div>
                           <h4 className="font-bold text-slate-900">{ticket.consumerName}</h4>
@@ -970,7 +1452,7 @@ export const AdminDashboard = () => {
                           {[1, 2, 3, 4, 5].map((s) => <Star
     key={s}
     className={cn(
-      "h-3 w-3",
+      "h-4 w-4",
       s <= ticket.feedback.rating ? "text-yellow-500 fill-yellow-500" : "text-slate-200"
     )}
   />)}
@@ -985,8 +1467,49 @@ export const AdminDashboard = () => {
                           <Button variant="ghost" size="sm" className="h-7 text-[10px]">View Ticket</Button>
                         </Link>
                       </div>
+
+                      {ticket.feedback.adminResponse ? (
+                        <div className="mt-2 p-3 bg-blue-50/80 border border-blue-100 rounded-lg text-xs space-y-1">
+                          <p className="font-bold text-blue-900 flex items-center gap-1.5">
+                            <MessageSquare className="h-3.5 w-3.5 text-blue-600" /> Admin Official Response:
+                          </p>
+                          <p className="text-slate-700">{ticket.feedback.adminResponse}</p>
+                        </div>
+                      ) : (
+                        <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center gap-2">
+                          <Input
+                            placeholder="Type official admin response to this feedback..."
+                            className="text-xs h-8 bg-white"
+                            id={`reply-input-${ticket.id}`}
+                            defaultValue=""
+                          />
+                          <Button
+                            size="sm"
+                            className="h-8 bg-primary hover:bg-primary/90 text-xs text-white shrink-0"
+                            onClick={async () => {
+                              const inputEl = document.getElementById(`reply-input-${ticket.id}`);
+                              const text = inputEl ? inputEl.value.trim() : "";
+                              if (!text) return;
+                              try {
+                                const updatedFeedback = {
+                                  ...ticket.feedback,
+                                  adminResponse: text,
+                                  adminResponseAt: new Date().toISOString()
+                                };
+                                await api.tickets.update(ticket.id, { feedback: updatedFeedback });
+                                setTickets(tickets.map(t => t.id === ticket.id ? { ...t, feedback: updatedFeedback } : t));
+                                toast.success("Admin response sent successfully!");
+                              } catch (err) {
+                                toast.error("Failed to send response");
+                              }
+                            }}
+                          >
+                            Send Response
+                          </Button>
+                        </div>
+                      )}
                     </div>) : <div className="text-center py-12 text-slate-400">
-                    No feedbacks received yet.
+                    No feedbacks found for this filter.
                   </div>}
               </div>
             </CardContent>
@@ -1302,18 +1825,30 @@ export const AdminDashboard = () => {
     onChange={(e) => setUserSearchFilter(e.target.value)}
   />
               </div>
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-full md:w-auto">
-                <Filter className="h-4 w-4 text-slate-400" />
-                <span className="text-slate-500 mr-1 text-xs font-medium">Role:</span>
-                <select
-    className="bg-transparent border-none outline-none text-sm font-medium cursor-pointer"
-    value={userRoleFilter}
-    onChange={(e) => setUserRoleFilter(e.target.value)}
-  >
-                  <option value="all">All Roles</option>
-                  <option value="admin">Administrators</option>
-                  <option value="consumer">Consumers</option>
-                </select>
+              
+              <div className="flex items-center gap-2 w-full md:w-auto">
+                <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-full md:w-auto">
+                  <Filter className="h-4 w-4 text-slate-400" />
+                  <span className="text-slate-500 mr-1 text-xs font-medium">Role:</span>
+                  <select
+      className="bg-transparent border-none outline-none text-sm font-medium cursor-pointer"
+      value={userRoleFilter}
+      onChange={(e) => setUserRoleFilter(e.target.value)}
+    >
+                    <option value="all">All Roles</option>
+                    <option value="admin">Administrators</option>
+                    <option value="consumer">Consumers</option>
+                  </select>
+                </div>
+
+                {urlBarangay && (
+                  <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-800 rounded-lg px-3 py-1.5 text-sm font-medium w-full md:w-auto">
+                    <span>Brgy: {urlBarangay}</span>
+                    <button onClick={() => navigate('/admin')} className="text-orange-600 hover:text-orange-900 font-bold ml-1">
+                      ×
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1333,9 +1868,10 @@ export const AdminDashboard = () => {
                   {(() => {
     const filteredUsers = users.filter((u) => {
       const searchLower = userSearchFilter.toLowerCase();
-      const matchesSearch = !userSearchFilter || u.fullName && u.fullName.toLowerCase().includes(searchLower) || u.email && u.email.toLowerCase().includes(searchLower) || u.accountNumber && u.accountNumber.toLowerCase().includes(searchLower) || u.phoneNumber && u.phoneNumber.toLowerCase().includes(searchLower);
+      const matchesSearch = !userSearchFilter || (u.fullName && u.fullName.toLowerCase().includes(searchLower)) || (u.email && u.email.toLowerCase().includes(searchLower)) || (u.accountNumber && u.accountNumber.toLowerCase().includes(searchLower)) || (u.phoneNumber && u.phoneNumber.toLowerCase().includes(searchLower));
       const matchesRole = userRoleFilter === "all" || u.role === userRoleFilter;
-      return matchesSearch && matchesRole;
+      const matchesBarangay = !urlBarangay || (u.address && u.address.toLowerCase().includes(urlBarangay.toLowerCase()));
+      return matchesSearch && matchesRole && matchesBarangay;
     });
     return filteredUsers.map((u) => {
       const initials = u.fullName ? u.fullName.split(" ").map((n) => n[0]).join("").substring(0, 2).toUpperCase() : "US";
@@ -1884,13 +2420,13 @@ export const AdminDashboard = () => {
             <DialogTitle>Delete Ticket</DialogTitle>
             <DialogDescription>
               Are you sure you want to delete this ticket? This action cannot be undone.
-              {ticketToDelete && (
-                <div className="mt-3 p-3 bg-red-50 text-red-900 rounded-md border border-red-100 text-sm">
-                  <div className="font-semibold mb-1">Consumer: {ticketToDelete.consumerName}</div>
-                  <div className="text-red-700/80">Account: {ticketToDelete.accountNumber}</div>
-                </div>
-              )}
             </DialogDescription>
+            {ticketToDelete && (
+              <div className="mt-3 p-3 bg-red-50 text-red-900 rounded-md border border-red-100 text-sm">
+                <div className="font-semibold mb-1">Consumer: {ticketToDelete.consumerName}</div>
+                <div className="text-red-700/80">Account: {ticketToDelete.accountNumber}</div>
+              </div>
+            )}
           </DialogHeader>
           <div className="flex justify-end gap-3 mt-4">
             <Button variant="outline" onClick={() => setTicketToDelete(null)}>Cancel</Button>
@@ -1898,5 +2434,5 @@ export const AdminDashboard = () => {
           </div>
         </DialogContent>
       </Dialog>
-    </div>;
+    </div></div>;
 };

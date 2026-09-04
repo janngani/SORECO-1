@@ -13,17 +13,23 @@ import {
   MapPin,
   Phone,
   Mail,
-  Newspaper,
   Shield,
   Clock,
   Award
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 export const LandingPage = () => {
   const [announcements, setAnnouncements] = useState([]);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
   const [settings, setSettings] = useState({ logoUrl: null });
+  const [ratingsData, setRatingsData] = useState({
+    averageRating: 0.0,
+    totalFeedbacks: 0,
+    satisfactionPercentage: 0,
+    feedbacks: []
+  });
 
   useEffect(() => {
     const fetchAnnouncements = async () => {
@@ -35,6 +41,16 @@ export const LandingPage = () => {
       }
     };
     fetchAnnouncements();
+
+    const fetchRatings = async () => {
+      try {
+        const data = await api.public.getRatings();
+        if (data) setRatingsData(data);
+      } catch (e) {
+        console.warn("Failed to fetch public ratings:", e);
+      }
+    };
+    fetchRatings();
 
     const fetchSettings = async () => {
       try {
@@ -59,29 +75,6 @@ export const LandingPage = () => {
       window.removeEventListener("system-settings-updated", handleSettingsUpdated);
     };
   }, []);
-  const newsArticles = [
-    {
-      id: 1,
-      title: "SORECO-1 Partners with Local Government for Streetlighting Program",
-      summary: "Collaborating with Bulan local executives to light up major pathways in Zone-5 and neighboring communities, improving public safety.",
-      date: "July 02, 2026",
-      category: "Community"
-    },
-    {
-      id: 2,
-      title: "Substation Expansion Projects Set to Double Capacity by Next Quarter",
-      summary: "Upgrading operational grids to prevent voltage fluctuations and accommodate the growing commercial demand of Bulan district.",
-      date: "June 25, 2026",
-      category: "Infrastructure"
-    },
-    {
-      id: 3,
-      title: "Cooperative General Assembly: Highlights and Major Decisions Explained",
-      summary: "Summary of the annual meeting including patronage refunds distribution guidelines, grid modernization budget, and solar integrations.",
-      date: "June 18, 2026",
-      category: "Cooperative"
-    }
-  ];
   return <div className="flex flex-col min-h-screen font-sans bg-[#F8F6F2]">
 
       <section className="relative pt-24 pb-20 overflow-hidden bg-white">
@@ -177,6 +170,167 @@ export const LandingPage = () => {
               </motion.div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* ── DEDICATED RATINGS & ACCOMPLISHMENT BOARD ── */}
+      <section className="py-16 bg-white border-b border-orange-100">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center mb-12 max-w-2xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-700 text-xs font-bold uppercase tracking-wider mb-3 shadow-xs border border-amber-200"
+            >
+              <Award className="h-4 w-4 text-amber-600" />
+              <span>Customer Satisfaction Board</span>
+            </motion.div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-poppins tracking-tight">
+              Overall Ratings Accomplished
+            </h2>
+            <p className="text-slate-500 text-sm mt-2 font-medium">
+              Transparent feedback metrics and ratings submitted by our member-consumers across Bulan and surrounding coverage areas.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center mb-6">
+            <div className="lg:col-span-4 bg-gradient-to-br from-amber-500 to-orange-600 rounded-3xl p-8 text-white shadow-xl flex flex-col justify-between">
+              <div className="space-y-2">
+                <p className="text-xs font-bold uppercase tracking-widest text-amber-100">Overall Rating Score</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-6xl font-black font-poppins">{ratingsData.averageRating}</span>
+                  <span className="text-2xl font-bold text-amber-200">/ 5.0</span>
+                </div>
+                <div className="flex gap-1 pt-2">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <span key={s} className="text-amber-200 text-lg">★</span>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-8 pt-6 border-t border-white/20 space-y-2">
+                <div className="flex justify-between text-xs font-medium">
+                  <span>Satisfaction Rate</span>
+                  <span className="font-bold">{ratingsData.satisfactionPercentage}%</span>
+                </div>
+                <div className="w-full bg-white/20 h-2 rounded-full overflow-hidden">
+                  <div className="bg-white h-full rounded-full" style={{ width: `${ratingsData.satisfactionPercentage}%` }} />
+                </div>
+                <p className="text-[11px] text-amber-100 pt-2">Based on {ratingsData.totalFeedbacks} verified resolved consumer tickets.</p>
+              </div>
+            </div>
+
+            <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+              {ratingsData.feedbacks && ratingsData.feedbacks.length > 0 ? (
+                ratingsData.feedbacks.slice(0, 4).map((f, idx) => (
+                  <div key={f.id || idx} className="bg-[#FFFDF9] border border-orange-100 p-5 rounded-2xl shadow-sm flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-slate-900 text-sm">{f.consumerName}</span>
+                        <div className="flex text-amber-500 text-xs">
+                          {Array.from({ length: f.rating || 5 }).map((_, i) => "★").join("")}
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-600 italic">"{f.comment}"</p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-orange-100/60 flex justify-between items-center text-[10px] text-slate-400">
+                      <span className="capitalize font-semibold text-slate-500">{f.category || "Service Request"}</span>
+                      <span>{new Date(f.createdAt || Date.now()).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="col-span-2 text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs">
+                  No feedback ratings recorded yet. Ratings will populate as resolved tickets receive consumer reviews.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── PUBLIC ANNOUNCEMENT BOARD (UP CENTER OF LANDING PAGE) ── */}
+      <section className="py-16 bg-[#FFFDF9] border-y border-orange-150 relative shadow-inner">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center mb-10 max-w-2xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-100 text-[#E65100] text-xs font-bold uppercase tracking-wider mb-3 shadow-xs border border-orange-200"
+            >
+              <Megaphone className="h-3.5 w-3.5 text-orange-600 animate-pulse" />
+              <span>Cooperative Bulletin</span>
+              {announcements.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#E65100] text-white text-[10px] font-black">
+                  {announcements.length}
+                </span>
+              )}
+            </motion.div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-poppins tracking-tight">
+              Announcement Board
+            </h2>
+            <p className="text-slate-600 text-sm mt-2 font-medium">
+              Official cooperative announcements, scheduled feeder maintenance, and public advisories for Bulan and neighboring districts.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <AnimatePresence>
+              {announcements.map((ann, i) => (
+                <motion.div
+                  key={ann.id}
+                  initial={{ opacity: 0, y: 15 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.05 }}
+                  className="group bg-white border border-orange-100 hover:border-orange-300 p-6 rounded-2xl shadow-sm hover:shadow-xl hover:shadow-orange-500/5 transition-all duration-300 cursor-pointer flex flex-col justify-between relative overflow-hidden"
+                  onClick={() => setSelectedAnnouncement(ann)}
+                >
+                  <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#E65100] via-amber-500 to-orange-400 group-hover:h-2 transition-all" />
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 text-slate-500 font-semibold">
+                        <Calendar className="h-3.5 w-3.5 text-orange-600" />
+                        {new Date(ann.createdAt || Date.now()).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric"
+                        })}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[11px] font-bold border border-orange-200">
+                        Notice #{i + 1}
+                      </span>
+                    </div>
+
+                    <h3 className="text-base font-bold text-slate-900 group-hover:text-[#E65100] transition-colors line-clamp-2 font-poppins leading-snug">
+                      {ann.title}
+                    </h3>
+
+                    <p className="text-slate-600 line-clamp-3 text-xs leading-relaxed">
+                      {ann.content}
+                    </p>
+                  </div>
+
+                  <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#E65100] group-hover:text-[#D84315]">
+                    <span className="flex items-center gap-1.5">
+                      <Eye className="h-3.5 w-3.5" /> Read Full Advisory
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+
+            {announcements.length === 0 && (
+              <div className="col-span-full text-center py-16 bg-white rounded-2xl border border-dashed border-slate-200 text-slate-500 text-sm shadow-xs">
+                <Megaphone className="h-8 w-8 mx-auto mb-2 text-orange-300" />
+                <p className="font-semibold text-slate-700">No active announcements at this moment.</p>
+                <p className="text-xs text-slate-400 mt-1">Normal power distribution in effect across all 63 barangays.</p>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -290,95 +444,7 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      <section className="py-24 bg-white border-b border-slate-100">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16 max-w-2xl mx-auto">
-            <motion.div
-    initial={{ opacity: 0, scale: 0.9 }}
-    whileInView={{ opacity: 1, scale: 1 }}
-    viewport={{ once: true }}
-    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider mb-4"
-  >
-              <Megaphone className="h-3 w-3" /> Latest Updates
-            </motion.div>
-            <h2 className="text-4xl font-extrabold text-slate-900 font-poppins tracking-tight">Public Announcements</h2>
-            <p className="text-slate-500 text-sm mt-3">Stay informed about scheduled grid improvements, voltage tests, and offices schedules.</p>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-            <AnimatePresence>
-              {announcements.slice(0, 3).map((ann, i) => <motion.div
-    key={ann.id}
-    initial={{ opacity: 0, y: 20 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    viewport={{ once: true }}
-    transition={{ delay: i * 0.1 }}
-    className="group bg-[#F8F6F2] border border-slate-100 p-8 rounded-[2rem] hover:bg-white hover:shadow-xl hover:shadow-primary/5 transition-all duration-500 cursor-pointer flex flex-col justify-between"
-    onClick={() => setSelectedAnnouncement(ann)}
-  >
-                  <div>
-                    <div className="flex items-center gap-2 text-primary mb-4">
-                      <Calendar className="h-4 w-4" />
-                      <span className="text-xs font-bold uppercase tracking-wider">
-                        {new Date(ann.createdAt).toLocaleDateString(void 0, { month: "long", day: "numeric", year: "numeric" })}
-                      </span>
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 mb-3 group-hover:text-primary transition-colors line-clamp-2 font-poppins">{ann.title}</h3>
-                    <p className="text-slate-500 line-clamp-3 mb-6 text-xs leading-relaxed">{ann.content}</p>
-                  </div>
-                  <div className="flex items-center text-primary text-xs font-bold uppercase tracking-widest gap-2 pt-2">
-                    <Eye className="h-4 w-4" /> Read Full Details
-                  </div>
-                </motion.div>)}
-            </AnimatePresence>
-
-            {announcements.length === 0 && <div className="col-span-full text-center py-20 bg-[#F8F6F2] rounded-[2rem] border border-dashed border-slate-200 text-slate-400 text-xs">
-                No active announcements at this time.
-              </div>}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-24 bg-[#F8F6F2]">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16 max-w-2xl mx-auto">
-            <motion.div
-    initial={{ opacity: 0, scale: 0.9 }}
-    whileInView={{ opacity: 1, scale: 1 }}
-    viewport={{ once: true }}
-    className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/10 text-slate-800 text-xs font-bold uppercase tracking-wider mb-4"
-  >
-              <Newspaper className="h-3 w-3" /> Press Room
-            </motion.div>
-            <h2 className="text-4xl font-extrabold text-slate-900 font-poppins tracking-tight">Cooperative News</h2>
-            <p className="text-slate-500 text-sm mt-3">Stories covering our community actions, grid investments, and clean energy progress.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {newsArticles.map((article, i) => <motion.div
-    key={article.id}
-    whileHover={{ y: -6 }}
-    className="bg-white rounded-[2rem] p-8 border border-slate-100 shadow-sm flex flex-col justify-between"
-  >
-                <div>
-                  <div className="flex items-center justify-between text-[10px] uppercase font-bold text-slate-400 mb-4">
-                    <span>{article.category}</span>
-                    <span>{article.date}</span>
-                  </div>
-                  <h4 className="text-base font-bold text-slate-900 font-poppins mb-3 leading-snug hover:text-[#F4A261] cursor-pointer">
-                    {article.title}
-                  </h4>
-                  <p className="text-xs text-slate-500 leading-relaxed mb-6">
-                    {article.summary}
-                  </p>
-                </div>
-                <div className="border-t border-slate-50 pt-4">
-                  <span className="text-xs text-[#F4A261] font-bold">SORECO-1 Press Release</span>
-                </div>
-              </motion.div>)}
-          </div>
-        </div>
-      </section>
 
       <section className="py-24 bg-white relative">
         <div className="container mx-auto px-4 max-w-6xl">
@@ -442,25 +508,47 @@ export const LandingPage = () => {
       </section>
 
       <Dialog open={!!selectedAnnouncement} onOpenChange={(open) => !open && setSelectedAnnouncement(null)}>
-        <DialogContent className="sm:max-w-[600px] rounded-[2rem] bg-white border border-slate-100 font-sans">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-primary mb-2">
-              <Megaphone className="h-5 w-5" />
-              <span className="text-xs font-bold uppercase tracking-wider font-mono">SORECO-1 Announcement</span>
+        <DialogContent className="sm:max-w-[620px] rounded-3xl bg-white border border-orange-100 font-sans p-6 shadow-2xl">
+          <DialogHeader className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#E65100]">
+                <Megaphone className="h-5 w-5" />
+                <span className="text-xs font-bold uppercase tracking-wider font-mono">SORECO-1 Official Notice</span>
+              </div>
+              <Badge className="bg-orange-100 text-orange-800 border-orange-200 text-[10px] font-bold">
+                Public Advisory
+              </Badge>
             </div>
-            <DialogTitle className="text-2xl font-bold font-poppins text-slate-900">{selectedAnnouncement?.title}</DialogTitle>
-            <DialogDescription className="flex items-center gap-2 text-slate-400 text-xs">
-              <Calendar className="h-4 w-4" /> Published on {selectedAnnouncement?.createdAt && new Date(selectedAnnouncement.createdAt).toLocaleString(void 0, {
-    dateStyle: "long",
-    timeStyle: "short"
-  })}
+            <DialogTitle className="text-xl sm:text-2xl font-bold font-poppins text-slate-900 leading-snug">
+              {selectedAnnouncement?.title}
+            </DialogTitle>
+            <DialogDescription className="flex items-center gap-2 text-slate-500 text-xs pt-0.5">
+              <Calendar className="h-3.5 w-3.5 text-orange-500" /> Published on {selectedAnnouncement?.createdAt && new Date(selectedAnnouncement.createdAt).toLocaleString(void 0, {
+                dateStyle: "full",
+                timeStyle: "short"
+              })}
             </DialogDescription>
           </DialogHeader>
-          <div className="mt-6 p-6 bg-[#F8F6F2] rounded-2xl border border-slate-100">
-            <p className="text-slate-700 leading-relaxed text-xs whitespace-pre-wrap">{selectedAnnouncement?.content}</p>
+
+          <div className="mt-4 p-5 bg-[#FFFDF9] rounded-2xl border border-orange-100 text-slate-800 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-sans">
+            {selectedAnnouncement?.content}
           </div>
-          <div className="pt-6">
-            <Button onClick={() => setSelectedAnnouncement(null)} className="w-full h-12 bg-primary hover:bg-primary/90 rounded-xl text-white font-bold text-xs">Close Notice</Button>
+
+          <div className="mt-4 p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-3 text-xs text-slate-600">
+            <div className="flex items-center gap-2">
+              <Phone className="h-4 w-4 text-[#E65100] shrink-0" />
+              <span>Coop Dispatch Hotline: <strong>(056) 555-0199</strong></span>
+            </div>
+            <span className="text-[11px] text-slate-400 font-medium">Bulan District Office</span>
+          </div>
+
+          <div className="pt-3">
+            <Button
+              onClick={() => setSelectedAnnouncement(null)}
+              className="w-full h-11 bg-[#E65100] hover:bg-[#D84315] rounded-xl text-white font-bold text-xs shadow-md"
+            >
+              Acknowledge & Close Notice
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

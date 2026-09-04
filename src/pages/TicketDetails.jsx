@@ -230,7 +230,11 @@ export const TicketDetails = () => {
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         }
       });
-      toast.success("Thank you for your feedback!");
+      if (feedbackRating === 5) {
+        toast.success("Thank you for a Full star Review!");
+      } else {
+        toast.success("Thank you for reviewing our services will make sure to improvise it better.");
+      }
       fetchTicket();
     } catch (error) {
       toast.error("Failed to submit feedback");

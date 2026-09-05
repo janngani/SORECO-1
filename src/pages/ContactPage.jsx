@@ -261,7 +261,7 @@ export const ContactPage = () => {
                   <div className="flex items-center justify-between gap-3 mb-3">
                     <h4 className="text-lg font-bold text-slate-900 font-poppins">{branch.name}</h4>
                     {branch.isHQ && (
-                      <span className="text-[10px] uppercase font-extrabold px-2.5 py-1 rounded-full bg-primary text-white tracking-wider">
+                      <span className="text-[10px] uppercase font-extrabold px-2.5 py-1 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 text-white tracking-wider">
                         Main HQ
                       </span>
                     )}

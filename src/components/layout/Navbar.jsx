@@ -200,7 +200,7 @@ export const Navbar = () => {
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
 
         <Link to="/" className="flex items-center gap-2.5 group">
-          {systemLogo ? <img src={systemLogo} alt="SORECO-1 Logo" className="h-10 w-10 object-contain" /> : <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F4A261] text-white font-extrabold text-lg shadow-md shadow-[#F4A261]/20 group-hover:scale-105 transition-transform">
+          {systemLogo ? <img src={systemLogo} alt="SORECO-1 Logo" className="h-10 w-10 object-contain" /> : <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-extrabold text-lg shadow-md shadow-[#F4A261]/20 group-hover:scale-105 transition-transform">
               S1
             </div>}
           <div className="flex flex-col">
@@ -366,7 +366,7 @@ export const Navbar = () => {
                     <span>Profile</span>
                   </Button>
                 </Link>}
-              <Button variant="outline" onClick={handleLogout} className="gap-2 border-[#F4A261] text-[#F4A261] hover:bg-[#F4A261] hover:text-white rounded-xl">
+              <Button variant="outline" onClick={handleLogout} className="gap-2 border-[#F4A261] text-[#F4A261] hover:bg-gradient-to-br from-amber-500 to-orange-600 hover:text-white rounded-xl">
                 <LogOut className="h-4 w-4" />
                 <span>Logout</span>
               </Button>
@@ -375,7 +375,7 @@ export const Navbar = () => {
                 <Button variant="ghost" className="text-slate-600 hover:text-slate-900 rounded-xl">Login</Button>
               </Link>
               <Link to="/register">
-                <Button className="bg-[#F4A261] hover:bg-[#F4A261]/90 text-white rounded-xl font-bold shadow-md shadow-[#F4A261]/20">Register</Button>
+                <Button className="bg-gradient-to-br from-amber-500 to-orange-600 hover:bg-gradient-to-br from-amber-500 to-orange-600/90 text-white rounded-xl font-bold shadow-md shadow-[#F4A261]/20">Register</Button>
               </Link>
             </>}
         </div>
@@ -486,7 +486,7 @@ export const Navbar = () => {
               <div className="flex flex-col gap-2">
                 {user ? <>
                     <Link to={isAdmin ? "/admin" : "/dashboard"} className="w-full">
-                      <Button className="w-full bg-[#F4A261] text-white rounded-xl font-bold py-5 gap-2">
+                      <Button className="w-full bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-xl font-bold py-5 gap-2">
                         <LayoutDashboard className="h-4 w-4" /> Go to Dashboard
                       </Button>
                     </Link>
@@ -505,7 +505,7 @@ export const Navbar = () => {
                       </Button>
                     </Link>
                     <Link to="/register" className="w-full">
-                      <Button className="w-full bg-[#F4A261] text-white py-5 rounded-xl font-bold shadow-md shadow-[#F4A261]/20">
+                      <Button className="w-full bg-gradient-to-br from-amber-500 to-orange-600 text-white py-5 rounded-xl font-bold shadow-md shadow-[#F4A261]/20">
                         Register
                       </Button>
                     </Link>

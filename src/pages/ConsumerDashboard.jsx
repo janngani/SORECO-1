@@ -647,7 +647,7 @@ export const ConsumerDashboard = () => {
                     </p>
                     <Button
         onClick={() => setIsCreateDialogOpen(true)}
-        className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl px-6 py-2.5 transition-all duration-200"
+        className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white font-semibold rounded-xl px-6 py-2.5 transition-all duration-200"
       >
                       <Plus className="h-4 w-4 mr-2" /> Request Service
                     </Button>
@@ -974,7 +974,7 @@ export const ConsumerDashboard = () => {
                 </div>
               )}
 
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/90" disabled={isSubmitting}>
+              <Button type="submit" className="w-full bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90" disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
                 Submit Request
               </Button>

@@ -72,7 +72,7 @@ export const Footer = () => {
               {settings.logoUrl ? (
                 <img src={settings.logoUrl} alt="SORECO-1 Logo" className="h-9 w-9 object-contain" />
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white font-extrabold text-sm shadow-sm">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-extrabold text-sm shadow-sm">
                   S1
                 </div>
               )}

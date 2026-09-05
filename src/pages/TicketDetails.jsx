@@ -321,7 +321,7 @@ export const TicketDetails = () => {
                           </label> : <div className="flex gap-2">
                             <Button
     size="sm"
-    className="flex-grow bg-primary hover:bg-primary/90"
+    className="flex-grow bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90"
     onClick={handleUpdateImage}
     disabled={isUpdatingImage}
   >
@@ -496,7 +496,7 @@ export const TicketDetails = () => {
                         </div>
                         <div className={cn(
                           "px-4 py-3 rounded-2xl text-sm shadow-sm space-y-2",
-                          isMe ? "bg-primary text-white rounded-tr-none" : "bg-slate-100 text-slate-800 rounded-tl-none"
+                          isMe ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-tr-none shadow-sm" : "bg-slate-100 text-slate-800 rounded-tl-none"
                         )}>
                           {msg.text && <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>}
 
@@ -613,7 +613,7 @@ export const TicketDetails = () => {
                     <Paperclip className="h-4 w-4" />
                   )}
                   {selectedChatImages.length > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-primary text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm">
+                    <span className="absolute -top-1 -right-1 bg-gradient-to-br from-amber-500 to-orange-600 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm">
                       {selectedChatImages.length}
                     </span>
                   )}
@@ -630,7 +630,7 @@ export const TicketDetails = () => {
                 <Button
                   type="submit"
                   size="icon"
-                  className="bg-primary hover:bg-primary/90 text-white shrink-0"
+                  className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white shrink-0"
                   disabled={isSending || (!message.trim() && selectedChatImages.length === 0)}
                 >
                   {isSending ? <Clock className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

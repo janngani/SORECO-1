@@ -1485,7 +1485,7 @@ export const AdminDashboard = () => {
                           />
                           <Button
                             size="sm"
-                            className="h-8 bg-primary hover:bg-primary/90 text-xs text-white shrink-0"
+                            className="h-8 bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-xs text-white shrink-0"
                             onClick={async () => {
                               const inputEl = document.getElementById(`reply-input-${ticket.id}`);
                               const text = inputEl ? inputEl.value.trim() : "";
@@ -1645,7 +1645,7 @@ export const AdminDashboard = () => {
 
                 <Button
                   onClick={handleUpdateSettings}
-                  className="w-full bg-primary hover:bg-primary/90 font-bold text-xs h-11 rounded-xl shadow-sm gap-2"
+                  className="w-full bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 font-bold text-xs h-11 rounded-xl shadow-sm gap-2"
                   disabled={isUpdatingSettings}
                 >
                   {isUpdatingSettings ? <Clock className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -1714,7 +1714,7 @@ export const AdminDashboard = () => {
             </div>
             
             <Dialog open={isCreatingUser} onOpenChange={setIsCreatingUser}>
-              <DialogTrigger render={<Button className="bg-primary hover:bg-primary/90 gap-2">
+              <DialogTrigger render={<Button className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 gap-2">
                   <UserPlus className="h-4 w-4" /> Add New User
                 </Button>} />
               <DialogContent className="sm:max-w-[480px]">
@@ -1807,7 +1807,7 @@ export const AdminDashboard = () => {
                   </div>
                   <div className="flex justify-end gap-2 pt-4">
                     <Button type="button" variant="outline" onClick={() => setIsCreatingUser(false)}>Cancel</Button>
-                    <Button type="submit" className="bg-primary hover:bg-primary/90">Register Account</Button>
+                    <Button type="submit" className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90">Register Account</Button>
                   </div>
                 </form>
               </DialogContent>
@@ -2036,7 +2036,7 @@ export const AdminDashboard = () => {
                   </div>
                   <div className="flex justify-end gap-2 pt-4">
                     <Button type="button" variant="outline" onClick={() => setEditingUser(null)}>Cancel</Button>
-                    <Button type="submit" className="bg-primary hover:bg-primary/90">Save Changes</Button>
+                    <Button type="submit" className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90">Save Changes</Button>
                   </div>
                 </form>
               </DialogContent>}

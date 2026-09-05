@@ -16,7 +16,7 @@ export const ServiceTracker = ({ status }) => {
         
         <div className="absolute top-1/2 left-0 w-full h-0.5 bg-slate-100 -translate-y-1/2 z-0" />
         <div
-    className="absolute top-1/2 left-0 h-0.5 bg-primary -translate-y-1/2 z-0 transition-all duration-500"
+    className="absolute top-1/2 left-0 h-0.5 bg-gradient-to-br from-amber-500 to-orange-600 -translate-y-1/2 z-0 transition-all duration-500"
     style={{ width: `${currentIndex / (stages.length - 1) * 100}%` }}
   />
 
@@ -27,7 +27,7 @@ export const ServiceTracker = ({ status }) => {
               <div
       className={cn(
         "h-10 w-10 rounded-full flex items-center justify-center transition-all duration-300",
-        isActive ? "bg-primary text-white scale-110 shadow-lg shadow-primary/20" : "bg-white text-slate-300 border-2 border-slate-100",
+        isActive ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white scale-110 shadow-lg shadow-primary/20" : "bg-white text-slate-300 border-2 border-slate-100",
         isCurrent && "ring-4 ring-primary/20"
       )}
     >

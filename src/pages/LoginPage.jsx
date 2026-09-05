@@ -335,7 +335,7 @@ export const LoginPage = () => {
               <CardFooter className="flex flex-col space-y-4 pt-0 pb-8">
                 <Button
                   type="submit"
-                  className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
+                  className="w-full text-white bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 transition-all text-sm font-medium h-11"
                   disabled={loading}
                 >
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
@@ -425,7 +425,7 @@ export const LoginPage = () => {
               <CardFooter className="flex flex-col space-y-3 pt-0 pb-8">
                 <Button
                   type="submit"
-                  className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
+                  className="w-full text-white bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 transition-all text-sm font-medium h-11"
                   disabled={loading}
                 >
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Send Verification Code"}
@@ -496,7 +496,7 @@ export const LoginPage = () => {
               <CardFooter className="flex flex-col space-y-3 pt-0 pb-8">
                 <Button
                   type="submit"
-                  className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
+                  className="w-full text-white bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 transition-all text-sm font-medium h-11"
                   disabled={loading || otpCode.length !== 6}
                 >
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Verify Code"}
@@ -577,7 +577,7 @@ export const LoginPage = () => {
               <CardFooter className="flex flex-col space-y-3 pt-0 pb-8">
                 <Button
                   type="submit"
-                  className="w-full text-white bg-primary hover:bg-primary/95 transition-all text-sm font-medium h-11"
+                  className="w-full text-white bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 transition-all text-sm font-medium h-11"
                   disabled={loading}
                 >
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Save New Password"}

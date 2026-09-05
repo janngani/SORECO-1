@@ -74,19 +74,19 @@ export const AboutPage = () => {
             <h3 className="text-2xl font-bold text-slate-900 font-poppins mb-4">Core Values</h3>
             <ul className="space-y-2 text-slate-600 text-sm">
               <li className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                <span className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-600" />
                 <strong>Integrity:</strong> Honest and transparent governance.
               </li>
               <li className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                <span className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-600" />
                 <strong>Service Excellence:</strong> Reliable customer support.
               </li>
               <li className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                <span className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-600" />
                 <strong>Innovation:</strong> Adopting smart grid & digital portals.
               </li>
               <li className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                <span className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-600" />
                 <strong>Social Care:</strong> True community commitment.
               </li>
             </ul>
@@ -108,7 +108,7 @@ export const AboutPage = () => {
     { year: "2005", title: "Substation Upgrade", desc: "Inaugurated Bulan Substation, boosting distribution capacity to meet commercial demand." },
     { year: "2026", title: "Digitalization Era", desc: "Launched SORECO-1 Digital Consumer Portal to handle modern service requests online." }
   ].map((item, idx) => <div key={idx} className="relative">
-                <div className="absolute -left-[41px] top-1.5 bg-primary w-6 h-6 rounded-full border-4 border-white flex items-center justify-center shadow-sm" />
+                <div className="absolute -left-[41px] top-1.5 bg-gradient-to-br from-amber-500 to-orange-600 w-6 h-6 rounded-full border-4 border-white flex items-center justify-center shadow-sm" />
                 <span className="text-primary font-black text-xl font-mono block mb-1">{item.year}</span>
                 <h4 className="text-lg font-bold text-slate-900 font-poppins mb-2">{item.title}</h4>
                 <p className="text-slate-600 text-sm max-w-2xl">{item.desc}</p>

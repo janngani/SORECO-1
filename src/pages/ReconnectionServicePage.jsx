@@ -74,15 +74,15 @@ export const ReconnectionServicePage = () => {
               </div>
               <ul className="space-y-4 text-slate-600 text-sm">
                 <li className="flex gap-3">
-                  <span className="h-2 w-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 mt-1.5 flex-shrink-0" />
                   <span>Existing SORECO-1 registered member-consumers under active accounts in Bulan, Sorsogon.</span>
                 </li>
                 <li className="flex gap-3">
-                  <span className="h-2 w-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 mt-1.5 flex-shrink-0" />
                   <span>Accounts that have fully settled their prior balance or established an approved cooperative installment agreement.</span>
                 </li>
                 <li className="flex gap-3">
-                  <span className="h-2 w-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 mt-1.5 flex-shrink-0" />
                   <span>Premises that meet the electric safety standards (no current wiring faults or hazard warnings).</span>
                 </li>
               </ul>
@@ -125,7 +125,7 @@ export const ReconnectionServicePage = () => {
     { step: "03", title: "Fill Details & Attach Proof", desc: "Provide your account information, outstanding balance amount, and upload the image of your payment receipt." },
     { step: "04", title: "Track & Reconnect", desc: "Monitor your dashboard. Once our officers verify the payment, our engineering team will dispatch a crew to restore power." }
   ].map((item, idx) => <div key={idx} className="relative">
-                    <div className="absolute -left-[41px] top-1 bg-primary text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold shadow-sm">
+                    <div className="absolute -left-[41px] top-1 bg-gradient-to-br from-amber-500 to-orange-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold shadow-sm">
                       {item.step}
                     </div>
                     <h4 className="font-bold text-slate-900 font-poppins text-sm mb-1">{item.title}</h4>
@@ -176,7 +176,7 @@ export const ReconnectionServicePage = () => {
               </div>
 
               <Link to={user ? "/dashboard" : "/login"}>
-                <button className="w-full py-3 px-4 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold transition-all flex items-center justify-center gap-2 text-sm">
+                <button className="w-full py-3 px-4 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white font-bold transition-all flex items-center justify-center gap-2 text-sm">
                   {user ? "Go to Dashboard & Apply" : "Apply for Reconnection"} <ArrowRight className="h-4 w-4" />
                 </button>
               </Link>

@@ -122,7 +122,7 @@ export const LandingPage = () => {
     className="flex flex-wrap gap-4"
   >
                 <Link to="/services">
-                  <Button size="lg" className="bg-primary hover:bg-primary/90 text-white px-8 py-6 text-base rounded-2xl shadow-xl shadow-primary/20 transition-all hover:scale-105">
+                  <Button size="lg" className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white px-8 py-6 text-base rounded-2xl shadow-xl shadow-primary/20 transition-all hover:scale-105">
                     View Services
                   </Button>
                 </Link>

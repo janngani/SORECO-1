@@ -65,7 +65,7 @@ export const ServicesPage = () => {
             </div>
 
             <Link to="/services/reconnection">
-              <button className="w-full py-4 px-6 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold transition-all flex items-center justify-center gap-2 group">
+              <button className="w-full py-4 px-6 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white font-bold transition-all flex items-center justify-center gap-2 group">
                 View Service Details <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
               </button>
             </Link>

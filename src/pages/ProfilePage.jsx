@@ -260,7 +260,7 @@ export const ProfilePage = () => {
             </div>
           </CardContent>
           <CardFooter className="bg-slate-50/50 border-t p-6">
-            <Button type="submit" className="bg-primary hover:bg-primary/90 text-white gap-2" disabled={loading}>
+            <Button type="submit" className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white gap-2" disabled={loading}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Save Changes
             </Button>
@@ -400,7 +400,7 @@ export const ProfilePage = () => {
                 <Button type="button" variant="ghost" onClick={() => setEditingTicket(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isUpdatingTicket} className="bg-primary hover:bg-primary/90 text-white">
+                <Button type="submit" disabled={isUpdatingTicket} className="bg-gradient-to-br from-amber-500 to-orange-600 hover:opacity-90 text-white">
                   {isUpdatingTicket ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
                   Save Changes
                 </Button>
